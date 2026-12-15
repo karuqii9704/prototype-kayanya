@@ -314,9 +314,10 @@
   async function ensureTowRoute() {
     if (!state.active || !state.loc || (state.towRoute && state.towFor === towKey())) return;
     const key = towKey();
-    if (!towPromise) towPromise = buildTowRoute(state.loc);
-    const r = await towPromise;
-    towPromise = null;
+    if (!towPromise || towPromise.key !== key) { towPromise = buildTowRoute(state.loc); towPromise.key = key; }
+    const pr = towPromise;
+    const r = await pr;
+    if (towPromise === pr) towPromise = null;
     if (!state.active || key !== towKey()) return;
     state.towRoute = r; state.towFor = key; towCum = null;
     save(); tick(true);
@@ -895,7 +896,7 @@
     } catch (e) { /* abaikan */ }
     const rows = [
       ['Tiket', state.ticket], ['Masalah', state.issue], ['Petugas', PIC.name],
-      ['Tujuan derek', state.dest ? DEST[state.dest].label + ' · ' + DEST[state.dest].final : '-'],
+      ['Tujuan derek', state.dest ? DEST[state.dest].label + ' · ' + fareInfo(state.dest).text : '-'],
       ['Waktu tunggu', '± ' + Math.round(T.travelEnd * SCALE / 60) + ' menit'], ['Penilaian', '★'.repeat(state.rating) + '☆'.repeat(5 - state.rating)]
     ];
     const card = $('#doneCard');
@@ -912,16 +913,42 @@
     plainToast('⏩', 'Kecepatan demo ' + v + 'x', 'Waktu simulasi berjalan ' + v + ' kali lebih cepat.');
   }
   const DEST = {
-    gerbang: { label: 'Gerbang tol terdekat', short: 'gerbang tol terdekat', est: 'Gratis', final: 'Gratis', note: 'Derek sampai gerbang tol terdekat tanpa biaya.' },
-    bengkel: { label: 'Bengkel mitra terdekat', short: 'bengkel mitra', est: 'Est. Rp350–450 rb', final: 'Rp400.000', note: 'Biaya derek ± 8 km ke bengkel mitra (angka ilustrasi).' },
-    rumah: { label: 'Rumah, Tangerang', short: 'rumah di Tangerang', est: 'Est. Rp600–750 rb', final: 'Rp700.000', note: 'Biaya derek ± 15 km ke rumah (angka ilustrasi).' }
+    gerbang: { label: 'Gerbang tol terdekat', short: 'gerbang tol terdekat', free: true },
+    bengkel: { label: 'Bengkel mitra terdekat', short: 'bengkel mitra' },
+    rumah: { label: 'Rumah, Tangerang', short: 'rumah di Tangerang' }
   };
+  // Tarif derek Golongan I (sedan, jip, pikap): Rp100.000 awal + Rp8.000/km (info publik, dikirim Rifqi)
+  const FARE = { base: 100000, perKm: 8000 };
+  const rp = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
+  function destKm(key) {
+    if (!TOW[key]) return 0;
+    if (state.towRoute && state.towFor === key) {
+      let m = 0; for (let i = 1; i < state.towRoute.length; i++) m += hav(state.towRoute[i - 1], state.towRoute[i]);
+      return Math.max(1, Math.ceil(m / 1000));
+    }
+    const from = state.loc || { lat: -6.2, lng: 106.6 }, o = TOW[key].off;
+    return Math.max(1, Math.ceil(hav([from.lat, from.lng], [from.lat + o[0], from.lng + o[1]]) * 1.3 / 1000));
+  }
+  function fareInfo(key) {
+    const d = DEST[key] || DEST.gerbang;
+    if (d.free) return { amount: 0, text: 'Gratis', km: destKm(key), formula: 'Derek sampai gerbang tol terdekat tanpa biaya.' };
+    const km = destKm(key), amount = FARE.base + FARE.perKm * km;
+    return { amount, text: rp(amount), km, formula: rp(FARE.base) + ' tarif awal + ' + km + ' km × ' + rp(FARE.perKm) + ' = ' + rp(amount) + '.' };
+  }
+  function renderFareOpts() {
+    $$('#fareOpts .fare-opt').forEach(b => {
+      const k = b.dataset.dest, f = fareInfo(k), sm = b.querySelector('small'), pr = b.querySelector('.fo-price');
+      if (k === 'gerbang') return;
+      if (sm) sm.textContent = '± ' + f.km + ' km · ' + rp(FARE.base) + ' + ' + rp(FARE.perKm) + '/km';
+      if (pr) pr.textContent = 'Est. ' + f.text;
+    });
+  }
   let fareEdit = false;
   function pickDest(key) {
     if (!DEST[key] || !state.active || state.fareOk) return;
     state.dest = key; state.towRoute = null; fareEdit = false; save();
-    plainToast('🚚', 'Tujuan derek: ' + DEST[key].label, key === 'gerbang' ? 'Gratis, sesuai layanan Travoy saat ini.' : DEST[key].est + '. Tarif final dikonfirmasi saat petugas tiba.');
-    tick(true);
+    plainToast('🚚', 'Tujuan derek: ' + DEST[key].label, key === 'gerbang' ? 'Gratis, sesuai layanan Travoy saat ini.' : 'Est. ' + fareInfo(key).text + ' (± ' + fareInfo(key).km + ' km). Tarif final dikonfirmasi saat petugas tiba.');
+    ensureTowRoute(); tick(true);
   }
   function approveFare() {
     if (VIEWER || !state.active || state.fareOk) return;
@@ -929,7 +956,7 @@
     const e = elapsed();
     state.fareOk = true;
     state.elapsedBase = e; state.segStart = Date.now();
-    notify({ id: 'fareok', icon: '🧾', title: 'Tarif disetujui', body: DEST[state.dest].label + ' · ' + DEST[state.dest].final + '. Petugas menaikkan kendaraanmu ke derek.' }, true);
+    notify({ id: 'fareok', icon: '🧾', title: 'Tarif disetujui', body: DEST[state.dest].label + ' · ' + fareInfo(state.dest).text + '. Petugas menaikkan kendaraanmu ke derek.' }, true);
     save(); ensureTowRoute(); tick(true);
   }
   function renderFare(si) {
@@ -942,11 +969,13 @@
     conf.hidden = choosing || !atSite;
     $('#fareTitle').textContent = !atSite ? 'Mau diderek ke mana?' : state.dest ? 'Ganti tujuan derek' : 'Pilih tujuan derek dulu';
     $$('#fareOpts .fare-opt').forEach(b => b.classList.toggle('on', b.dataset.dest === state.dest));
+    if (!card.hidden) renderFareOpts();
     if (!conf.hidden) {
-      const d = DEST[state.dest];
-      $('#fareDest').textContent = d.label;
-      $('#fareAmount').textContent = d.final;
-      $('#fareNote').textContent = PIC.name + ' sudah memeriksa kendaraanmu. ' + d.note + ' Derek dimulai setelah kamu setuju.';
+      const d = DEST[state.dest], f = fareInfo(state.dest);
+      if (!d.free && !(state.towRoute && state.towFor === state.dest)) ensureTowRoute();
+      $('#fareDest').textContent = d.label + (d.free ? '' : ' · ' + f.km + ' km');
+      $('#fareAmount').textContent = f.text;
+      $('#fareNote').textContent = PIC.name + ' sudah memeriksa kendaraanmu. ' + f.formula + ' Derek dimulai setelah kamu setuju.';
     }
   }
   function skipWait() {

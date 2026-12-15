@@ -20,7 +20,7 @@ Kumpulan prototype. Yang pertama: **Travoy Help**.
 3. **Satu tiket, satu PIC.** Laporan langsung dapat nomor tiket dan satu petugas penanggung jawab.
 4. **Status bertahap:** Diterima, Petugas berangkat, Dalam perjalanan, Tiba di lokasi, Selesai.
 5. **Posisi derek live** di peta (Leaflet + OpenStreetMap), ETA dan jarak menghitung mundur. Tombol **Lewati, derek sudah tiba** untuk mempercepat demo.
-   Sambil menunggu, pilih **tujuan derek**: gerbang tol terdekat (gratis, seperti layanan Travoy sekarang), bengkel, atau rumah dengan estimasi tarif (angka ilustrasi). Saat petugas tiba, tarif final muncul dan derek baru jalan setelah disetujui. Lalu peta berganti ke **rute derek menuju tujuan** dengan ETA sendiri.
+   Sambil menunggu, pilih **tujuan derek**: gerbang tol terdekat (gratis, seperti layanan Travoy sekarang), bengkel, atau rumah dengan tarif derek Golongan I (Rp100.000 tarif awal + Rp8.000/km, mengacu info publik; cek ketentuan terbaru Jasa Marga). Saat petugas tiba, tarif final muncul dan derek baru jalan setelah disetujui. Lalu peta berganti ke **rute derek menuju tujuan** dengan ETA sendiri.
 6. **Notifikasi** muncul sebagai banner di dalam halaman setiap status berubah, plus daftar notifikasi.
 7. **Bagikan ke keluarga** lewat tautan (Web Share API, WhatsApp, atau salin). Tautan membuka mode keluarga yang hanya menampilkan status.
 8. **Terintegrasi dengan call center:** panggilan simulasi, operator sudah melihat tiket dan lokasi. Ada tombol **Telepon ulang** kalau panggilan tidak masuk dan **Laporan selesai** yang langsung membuka pemantauan bantuan.
