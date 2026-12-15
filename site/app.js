@@ -117,6 +117,7 @@
     // Derek baru jalan setelah tarif final disetujui pengguna
     return (!VIEWER && !state.fareOk && raw > T.travelEnd) ? T.travelEnd : raw;
   }
+  function finished() { return state.done || (state.active && stepIndex(elapsed()) >= stepAt().length - 1); }
   function rebase() { state.elapsedBase = elapsed(); state.segStart = Date.now(); }
   function stepIndex(e) { let i = 0; stepAt().forEach((t, k) => { if (e >= t) i = k; }); return i; }
   function travelFrac(e) { return Math.min(1, Math.max(0, (e - T.travelStart) / (T.travelEnd - T.travelStart))); }
@@ -191,7 +192,7 @@
     infoTimer = setTimeout(() => plainToast('✅', 'Info terkirim ke tim medis', PIC.name + ' menerima pembaruan untuk tiket ' + state.ticket + '.'), 1500);
   }
   function syncAmbInfo() {
-    const show = !VIEWER && isAmb() && state.active && !state.done;
+    const show = !VIEWER && isAmb() && state.active && !finished();
     $('#ambInfoCard').hidden = !show;
     if (show) { placeSupport('track'); $('#supportInfo').hidden = false; paintSupport(); }
   }
@@ -685,7 +686,7 @@
   function tow2Arrive() { return tow2Start() + Math.round(approachMeters() / ms(VKMH.derek)); }
   function renderAmbCard(e) {
     if (!isAmb()) return;
-    const infoOn = !VIEWER && state.active && !state.done;
+    const infoOn = !VIEWER && state.active && !finished();
     if ($('#ambInfoCard').hidden === infoOn) $('#ambInfoCard').hidden = !infoOn;
     $('#ambTri').textContent = triText();
     $('#ambRs').textContent = DEST.rs.label;
@@ -1105,7 +1106,7 @@
       ['Jenis kejadian', state.issue || '-'],
       ['Kanal laporan', state.channel === 'call' ? 'Call center' : 'Aplikasi Travoy Help'],
       ['Waktu tunggu petugas', '± ' + D.wait + ' menit sejak laporan dibuat'],
-      ['Status', state.done ? 'Selesai' : 'Masih berjalan']
+      ['Status', finished() ? 'Selesai' : 'Masih berjalan']
     ]);
     html += '<h3>Lokasi kejadian</h3>' + docRows([
       ['Ruas', D.rk.ruas], ['Kilometer', D.rk.km],
