@@ -396,7 +396,9 @@
   function fitMap(latlngs, opts) {
     if (!map) return;
     const o = Object.assign(mapPad(), opts || {});
-    if (sheetPos === 'full') o.paddingBottomRight = [24, 24];
+    const mh = map.getSize().y;
+    if (sheetPos === 'full' || !sheetY) o.paddingBottomRight = [24, Math.round(mh * 0.45)];
+    o.paddingBottomRight[1] = Math.min(o.paddingBottomRight[1], Math.max(24, mh - 200));
     map.fitBounds(L.latLngBounds(latlngs), o);
   }
 
@@ -505,7 +507,8 @@
     $$('[data-ticket]').forEach(el => { el.textContent = state.ticket; });
     renderAttachRow();
     initMap();
-    requestAnimationFrame(() => snapSheet(sheetPos === 'full' ? 'half' : sheetPos, false));
+    snapSheet(sheetPos === 'full' ? 'half' : sheetPos, false);
+    requestAnimationFrame(() => snapSheet(sheetPos, false));
     setTimeout(() => map && map.invalidateSize(), 60);
     if (!state.route) {
       if (!routePromise) routePromise = buildRoute(state.loc);
