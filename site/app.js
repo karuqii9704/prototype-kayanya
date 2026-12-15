@@ -217,12 +217,52 @@
     renderAttachRow();
     renderAmbCard(elapsed());
     clearTimeout(infoTimer);
-    infoTimer = setTimeout(() => plainToast('✅', 'Info terkirim ke tim medis', PIC.name + ' menerima pembaruan untuk tiket ' + state.ticket + '.'), 1500);
+    infoPending = true; renderInfoStatus();
+    infoTimer = setTimeout(() => {
+      infoPending = false; state.infoSentAt = elapsed(); save(); renderInfoStatus();
+      plainToast('✅', 'Info terkirim ke tim medis', PIC.name + ' menerima pembaruan untuk tiket ' + state.ticket + '.');
+    }, 1500);
   }
+  let infoPending = false;
+  // Status kirim + tombol Selesai: info tetap terkirim otomatis, tombol hanya merapikan form jadi ringkasan
+  function renderInfoStatus() {
+    const el = $('#infoSent');
+    if (!el || !isAmb()) return;
+    el.classList.toggle('sending', infoPending);
+    el.classList.toggle('ok', !infoPending && state.infoSentAt != null);
+    el.textContent = infoPending ? '⏳ Mengirim ke tim medis...'
+      : state.infoDone ? '✓ Semua info terkirim ke tim medis pukul ' + hhmm(simDate(state.infoSentAt)) + '.'
+      : state.infoSentAt != null ? '✓ Terkirim ke tim medis pukul ' + hhmm(simDate(state.infoSentAt)) + '. Perubahan berikutnya ikut terkirim otomatis.'
+      : 'Lokasi dan tiket sudah diterima tim medis. Info yang kamu pilih di bawah terkirim otomatis.';
+    const done = !!state.infoDone;
+    $('#ambInfoSlot').hidden = done;
+    $('#infoSummary').hidden = !done;
+    $('#infoDoneBtn').hidden = done;
+    $('#infoEditBtn').hidden = !done;
+    $('#infoIntro').hidden = done;
+    $('#infoOpt').hidden = done;
+    $('#infoHeadTxt').textContent = done ? 'Info pendukung terkirim' : 'Lengkapi info pendukung';
+    if (done) {
+      const rows = [['Kejadian', state.issue || '-'], ['Triase', triText()], ['Posisi kendaraan', state.lane || '-'],
+        ['Orang di kendaraan', state.pax + ' orang' + (state.vulnerable ? ', ada anak kecil/lansia/ibu hamil' : '')],
+        ['Foto/video', attachments.length ? attachments.length + ' lampiran' : 'Tidak ada'],
+        ['Derek', state.needTow ? 'Ikut dikirim' : 'Tidak diminta']];
+      $('#infoSummary').innerHTML = rows.map(r => '<div><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join('');
+    }
+  }
+  function infoDone() {
+    if (!(state.active && isAmb())) return;
+    clearTimeout(infoTimer); infoPending = false;
+    state.attachCount = attachments.length;
+    state.infoDone = true; state.infoSentAt = elapsed(); save();
+    renderInfoStatus();
+    plainToast('📨', 'Info pendukung terkirim', 'Tim medis ' + PIC.name + ' sudah menerima semua info untuk tiket ' + state.ticket + '.');
+  }
+  function infoEdit() { state.infoDone = false; save(); renderInfoStatus(); }
   function syncAmbInfo() {
     const show = !VIEWER && isAmb() && state.active && !finished();
     $('#ambInfoCard').hidden = !show;
-    if (show) { placeSupport('track'); $('#supportInfo').hidden = false; paintSupport(); }
+    if (show) { placeSupport('track'); $('#supportInfo').hidden = false; paintSupport(); renderInfoStatus(); }
   }
 
   function enterReport() {
@@ -306,7 +346,7 @@
       startWall: Date.now(), elapsedBase: 0, segStart: Date.now(), fired: [], chat: [], notifs: [], unread: 0,
       rating: 0, likes: [], feedback: '', channel: channel || 'app', attachCount: attachments.length,
       dest: null, fareOk: isAmb() || isMcs(), clockOffset: HOME_OFFSET, towRoute: null, towFor: null, routeM: null, towM: null,
-      needTow: isAmb() && !!state.needTow, tow2At: 0, fareAt: null
+      needTow: isAmb() && !!state.needTow, tow2At: 0, fareAt: null, infoSentAt: null, infoDone: false
     });
     clearTowLayers();
     pendingLoc = null;
@@ -1499,6 +1539,8 @@
       case 'family': openFamily(); break;
       case 'skip': skip(); break;
       case 'skip-wait': skipWait(); break;
+      case 'info-done': infoDone(); break;
+      case 'info-edit': infoEdit(); break;
       case 'fare-ok': approveFare(); break;
       case 'fare-change': fareEdit = true; tick(true); break;
       case 'call-retry': startCall(); break;

@@ -9,7 +9,7 @@
   <meta name="description" content="Prototype konsep Kelompok 9 untuk pelatihan design thinking. Bukan aplikasi resmi." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3a78'/%3E%3Cpath d='M32 12l16 6v12c0 11-7 18-16 22-9-4-16-11-16-22V18z' fill='%23f6b40e'/%3E%3Cpath d='M29 22h6v8h8v6h-8v8h-6v-8h-8v-6h8z' fill='%230b3a78'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=17" />
+  <link rel="stylesheet" href="style.css?v=18" />
 </head>
 <body>
 <div class="stage">
@@ -325,9 +325,13 @@
             <p class="fineprint tight">Diperbaiki di lokasi, tanpa derek. Kalau ternyata tidak bisa, petugas memanggil derek di tiket yang sama.</p>
           </div>
           <div class="amb-info" id="ambInfoCard" hidden data-reporter-only>
-            <div class="amb-info-head"><b>Lengkapi info pendukung</b><span class="opt">opsional</span></div>
-            <p class="fineprint tight">Ambulans sudah dikirim. Info ini membantu tim medis bersiap dan langsung masuk ke tiket <span data-ticket></span>.</p>
+            <div class="amb-info-head"><b id="infoHeadTxt">Lengkapi info pendukung</b><span class="opt" id="infoOpt">opsional</span></div>
+            <p class="fineprint tight" id="infoIntro">Ambulans sudah dikirim. Info ini membantu tim medis bersiap dan langsung masuk ke tiket <span data-ticket></span>.</p>
+            <p class="info-sent" id="infoSent" role="status" aria-live="polite"></p>
             <div id="ambInfoSlot"></div>
+            <div class="info-summary" id="infoSummary" hidden></div>
+            <button type="button" class="btn-primary info-done-btn" id="infoDoneBtn" data-action="info-done">Selesai, info sudah cukup</button>
+            <button type="button" class="btn-ghost wide" id="infoEditBtn" data-action="info-edit" hidden>Ubah atau tambah info</button>
           </div>
           <ol class="steps" id="steps">
             <li data-step="0"><span class="dot"></span><div><b>Diterima</b><small>Tiket dibuat, petugas ditunjuk</small></div><time></time></li>
@@ -550,6 +554,6 @@
 </div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

@@ -427,6 +427,15 @@ textarea { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; pa
 .amb-info-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .amb-info-head b { font-size: 16px; color: #b42318; }
 .amb-info h3 { font-size: 14px; margin-top: 14px; }
+.info-sent { margin: 8px 0 2px; padding: 8px 10px; border-radius: 10px; font-size: 13px; background: #f2f4f7; color: #475467; }
+.info-sent.ok { background: #ecfdf3; color: #067647; font-weight: 600; }
+.info-sent.sending { background: #fff8e6; color: #93370d; }
+.info-done-btn { margin-top: 14px; background: #b42318; }
+.info-summary { margin-top: 8px; }
+.info-summary div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13px; border-bottom: 1px dashed #f2d3cf; }
+.info-summary div:last-child { border-bottom: 0; }
+.info-summary span { color: var(--muted); }
+.info-summary b { text-align: right; }
 
 /* Laporan kejadian (klaim asuransi) */
 .doc-btn { margin-top: 8px; }
