@@ -439,14 +439,14 @@
       $('#distVal').textContent = !VIEWER && !state.fareOk ? 'Menunggu persetujuan tarif darimu' : 'Petugas sedang menangani kendaraanmu';
     } else if (si === 4) {
       towPrep();
-      $('#etaLabel').textContent = 'Tiba di ' + DEST[towKey()].label.toLowerCase();
+      $('#etaLabel').textContent = 'Tiba di ' + DEST[towKey()].short;
       $('#etaVal').textContent = towEta(e);
       $('#etaUnit').hidden = false;
       $('#distVal').textContent = towLen() ? 'Kendaraanmu diderek · ' + fmtKm(towLen() * (1 - towFrac(e))) + ' lagi' : 'Kendaraanmu sedang dinaikkan ke derek';
     } else {
       $('#etaLabel').textContent = 'Status';
       $('#etaVal').textContent = 'Selesai'; $('#etaUnit').hidden = true;
-      $('#distVal').textContent = 'Sampai di ' + DEST[towKey()].label.toLowerCase() + '. Bantuan tuntas.';
+      $('#distVal').textContent = 'Sampai di ' + DEST[towKey()].short + '. Bantuan tuntas.';
     }
 
     if (!VIEWER) {
@@ -510,8 +510,8 @@
       { id: 'near', at: T.travelStart + (T.travelEnd - T.travelStart) * 0.85, icon: '🔔', title: 'Petugas sudah dekat', body: () => 'Derek kurang dari ' + fmtKm(routeLen() * 0.15 + 50) + '. Tetap tunggu di tempat aman.' },
       { id: 'arrive', at: T.travelEnd, icon: '✅', title: 'Petugas tiba di lokasi', body: () => PIC.name + ' sudah sampai. Cari derek kuning dengan lampu rotator menyala.' },
       ...(!VIEWER && !state.fareOk ? [{ id: 'fare', at: T.travelEnd, icon: '🧾', title: 'Konfirmasi tarif', body: () => PIC.name + ' sudah memeriksa kendaraan. Setujui tarif supaya derek dimulai.' }] : []),
-      { id: 'tow', at: towStart(), icon: '🚚', title: 'Kendaraan mulai diderek', body: () => 'Menuju ' + DEST[towKey()].label.toLowerCase() + '. Perkiraan tiba ' + towEta(towStart()) + ' menit. Lihat rutenya di peta.' },
-      { id: 'dropoff', at: towEnd(), icon: TOW[towKey()].icon, title: 'Sampai di tujuan', body: () => 'Kendaraan ' + (VIEWER ? 'Joko' : 'kamu') + ' sudah sampai di ' + DEST[towKey()].label.toLowerCase() + '.' },
+      { id: 'tow', at: towStart(), icon: '🚚', title: 'Kendaraan mulai diderek', body: () => 'Menuju ' + DEST[towKey()].short + '. Perkiraan tiba ' + towEta(towStart()) + ' menit. Lihat rutenya di peta.' },
+      { id: 'dropoff', at: towEnd(), icon: TOW[towKey()].icon, title: 'Sampai di tujuan', body: () => 'Kendaraan ' + (VIEWER ? 'Joko' : 'kamu') + ' sudah sampai di ' + DEST[towKey()].short + '.' },
       { id: 'finish', at: finishAt(), icon: '🏁', title: 'Bantuan selesai', body: () => VIEWER ? 'Bantuan untuk Joko sudah tuntas.' : 'Terima kasih sudah menunggu. Yuk, beri penilaian layanan.' }
     ];
   }
@@ -628,7 +628,7 @@
       callTimer = setInterval(() => { sec++; st.textContent = clock(); }, 1000);
       if (active) {
         const e = elapsed();
-        const eta = stepIndex(e) >= 4 ? 'kendaraan Bapak sedang diderek ke ' + DEST[towKey()].label.toLowerCase() : stepIndex(e) >= 3 ? 'petugas sudah di lokasi Bapak' : 'derek sedang menuju lokasi Bapak, sekitar ' + etaMin(e) + ' menit lagi';
+        const eta = stepIndex(e) >= 4 ? 'kendaraan Bapak sedang diderek ke ' + DEST[towKey()].short : stepIndex(e) >= 3 ? 'petugas sudah di lokasi Bapak' : 'derek sedang menuju lokasi Bapak, sekitar ' + etaMin(e) + ' menit lagi';
         line('<b>Operator melihat tiket ' + state.ticket + ', lokasimu, dan posisi derek.</b>');
         line('<span class="op">Operator:</span> "' + greet() + ', Pak Joko. Laporan Bapak sudah kami terima, ' + eta + '. Bapak tidak perlu mengulang cerita."');
         doneBtn.disabled = false;
@@ -663,7 +663,7 @@
     setTimeout(() => {
       if ($('#modal-officercall').hidden) return;
       const e = elapsed();
-      st.textContent = stepIndex(e) >= 4 ? '"Kita sedang menuju ' + DEST[towKey()].label.toLowerCase() + ', Pak. Sekitar ' + towEta(e) + ' menit lagi."' : stepIndex(e) >= 3 ? '"Saya sudah di lokasi, Pak. Saya di belakang mobil Bapak."' : '"Halo Pak Joko, saya sekitar ' + etaMin(e) + ' menit lagi. Tetap di balik pagar pembatas ya."';
+      st.textContent = stepIndex(e) >= 4 ? '"Kita sedang menuju ' + DEST[towKey()].short + ', Pak. Sekitar ' + towEta(e) + ' menit lagi."' : stepIndex(e) >= 3 ? '"Saya sudah di lokasi, Pak. Saya di belakang mobil Bapak."' : '"Halo Pak Joko, saya sekitar ' + etaMin(e) + ' menit lagi. Tetap di balik pagar pembatas ya."';
     }, 1800);
   }
 
@@ -779,9 +779,9 @@
     plainToast('⏩', 'Kecepatan demo ' + v + 'x', 'Waktu simulasi berjalan ' + v + ' kali lebih cepat.');
   }
   const DEST = {
-    gerbang: { label: 'Gerbang tol terdekat', est: 'Gratis', final: 'Gratis', note: 'Derek sampai gerbang tol terdekat tanpa biaya.' },
-    bengkel: { label: 'Bengkel mitra terdekat', est: 'Est. Rp350–450 rb', final: 'Rp400.000', note: 'Biaya derek ± 8 km ke bengkel mitra (angka ilustrasi).' },
-    rumah: { label: 'Rumah, Tangerang', est: 'Est. Rp600–750 rb', final: 'Rp700.000', note: 'Biaya derek ± 15 km ke rumah (angka ilustrasi).' }
+    gerbang: { label: 'Gerbang tol terdekat', short: 'gerbang tol terdekat', est: 'Gratis', final: 'Gratis', note: 'Derek sampai gerbang tol terdekat tanpa biaya.' },
+    bengkel: { label: 'Bengkel mitra terdekat', short: 'bengkel mitra', est: 'Est. Rp350–450 rb', final: 'Rp400.000', note: 'Biaya derek ± 8 km ke bengkel mitra (angka ilustrasi).' },
+    rumah: { label: 'Rumah, Tangerang', short: 'rumah di Tangerang', est: 'Est. Rp600–750 rb', final: 'Rp700.000', note: 'Biaya derek ± 15 km ke rumah (angka ilustrasi).' }
   };
   let fareEdit = false;
   function pickDest(key) {
