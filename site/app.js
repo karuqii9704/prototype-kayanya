@@ -7,7 +7,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
-  const KEY = 'travoyHelpDemo.v1';
+  const KEY = 'travoyHelpDemo.v2';
   const SPEED_KEY = 'travoyHelpDemo.speed';
   const SCALE = 7; // 1 detik demo setara 7 detik dunia nyata (untuk jam & ETA)
   const T = { assign: 4, depart: 10, travelStart: 16, travelEnd: 100, load: 6 };
