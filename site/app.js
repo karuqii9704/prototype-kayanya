@@ -193,7 +193,7 @@
   function syncAmbInfo() {
     const show = !VIEWER && isAmb() && state.active && !state.done;
     $('#ambInfoCard').hidden = !show;
-    if (show) { placeSupport('track'); paintSupport(); }
+    if (show) { placeSupport('track'); $('#supportInfo').hidden = false; paintSupport(); }
   }
 
   function enterReport() {
