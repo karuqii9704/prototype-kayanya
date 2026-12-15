@@ -9,7 +9,7 @@
   <meta name="description" content="Prototype konsep Kelompok 9 untuk pelatihan design thinking. Bukan aplikasi resmi." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3a78'/%3E%3Cpath d='M32 12l16 6v12c0 11-7 18-16 22-9-4-16-11-16-22V18z' fill='%23f6b40e'/%3E%3Cpath d='M29 22h6v8h8v6h-8v8h-6v-8h-8v-6h8z' fill='%230b3a78'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="style.css?v=9" />
 </head>
 <body>
 <div class="stage">
@@ -41,8 +41,8 @@
         <span>Kecepatan</span>
         <div class="seg" role="group" aria-label="Kecepatan demo">
           <button type="button" data-speed="1">1x</button>
-          <button type="button" data-speed="3">3x</button>
           <button type="button" data-speed="10">10x</button>
+          <button type="button" data-speed="30">30x</button>
         </div>
       </div>
       <div class="demo-actions">
@@ -50,7 +50,7 @@
         <button type="button" class="btn-ghost" data-action="family">Buka mode keluarga</button>
         <button type="button" class="btn-ghost danger" data-action="reset">Ulangi demo</button>
       </div>
-      <p class="demo-note">Waktu dipercepat untuk demo. Semua nama, pelat, nomor tiket, dan panggilan adalah rekaan.</p>
+      <p class="demo-note">ETA dihitung dari jarak rute di peta: derek ± 50 km/jam, ambulans ± 70 km/jam. 1x = waktu nyata, 10x dan 30x hanya mempercepat demo. Semua nama, pelat, nomor tiket, dan panggilan adalah rekaan.</p>
     </div>
 
     <p class="side-foot">Bukan aplikasi resmi. Dibuat untuk pelatihan Design Thinking for Innovative Leadership.</p>
@@ -70,7 +70,10 @@
 
       <div class="proto-strip">
         <span>Prototype konsep Kelompok 9, bukan aplikasi resmi</span>
-        <button type="button" class="strip-btn" data-open="demo">Kontrol demo</button>
+        <span class="strip-actions">
+          <button type="button" class="strip-btn reset" data-action="reset-all" aria-label="Reset demo ke awal">↺ Reset demo</button>
+          <button type="button" class="strip-btn" data-open="demo">Kontrol demo</button>
+        </span>
       </div>
 
       <div class="toasts" id="toasts" aria-live="polite"></div>
@@ -125,13 +128,36 @@
         </div>
       </section>
 
-      <!-- ===== FORM LAPOR ===== -->
-      <section class="view" id="view-report" data-view="report" hidden>
+      <!-- ===== PILIH BANTUAN ===== -->
+      <section class="view" id="view-choose" data-view="choose" hidden>
         <header class="app-head plain">
           <button type="button" class="icon-btn" data-go="home" aria-label="Kembali">
             <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z"/></svg>
           </button>
-          <b>Minta bantuan</b>
+          <b>Pilih bantuan</b>
+          <span class="spacer"></span>
+        </header>
+        <div class="choose-body">
+          <p class="choose-q">Bantuan apa yang kamu butuhkan?</p>
+          <button type="button" class="svc-btn emergency" data-svc="ambulans">
+            <span class="svc-ic">🚑</span>
+            <span class="svc-txt"><b>Emergency</b><small>Ada yang terluka atau butuh pertolongan medis. Ambulans dikirim ke lokasimu.</small></span>
+          </button>
+          <button type="button" class="svc-btn towing" data-svc="derek">
+            <span class="svc-ic">🚚</span>
+            <span class="svc-txt"><b>Towing</b><small>Kendaraan mogok, ban bocor, atau kehabisan BBM. Derek dikirim ke lokasimu.</small></span>
+          </button>
+          <p class="fineprint">Prototype konsep: unit, petugas, dan rumah sakit di sini rekaan.</p>
+        </div>
+      </section>
+
+      <!-- ===== FORM LAPOR ===== -->
+      <section class="view" id="view-report" data-view="report" hidden>
+        <header class="app-head plain">
+          <button type="button" class="icon-btn" data-go="choose" aria-label="Kembali">
+            <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z"/></svg>
+          </button>
+          <b id="reportTitle">Minta derek</b>
           <span class="spacer"></span>
         </header>
 
@@ -148,7 +174,36 @@
             <button type="button" class="link-btn" data-action="use-sim">Pakai lokasi simulasi</button>
           </div>
 
+          <div class="amb-banner" id="ambBanner" hidden>🚑 <b>Emergency</b>: ambulans dan petugas medis akan dikirim.</div>
           <h3>Apa yang terjadi?</h3>
+          <div class="chips" id="ambIssueChips" role="radiogroup" aria-label="Jenis kejadian" hidden>
+            <button type="button" class="chip" data-issue="Kecelakaan">💥 Kecelakaan</button>
+            <button type="button" class="chip" data-issue="Sakit mendadak / pingsan">🫀 Sakit mendadak / pingsan</button>
+            <button type="button" class="chip" data-issue="Lainnya (medis)">❔ Lainnya</button>
+          </div>
+          <div id="ambBlock" hidden>
+            <h3>Triase cepat <span class="opt">boleh dilewati kalau tidak tahu</span></h3>
+            <p class="tri-q">Jumlah korban</p>
+            <div class="chips" data-tri-group="korban">
+              <button type="button" class="chip" data-tri="korban" data-val="1">1 orang</button>
+              <button type="button" class="chip" data-tri="korban" data-val="2">2 orang</button>
+              <button type="button" class="chip" data-tri="korban" data-val="3+">3 orang atau lebih</button>
+            </div>
+            <p class="tri-q">Korban sadar?</p>
+            <div class="chips" data-tri-group="sadar">
+              <button type="button" class="chip" data-tri="sadar" data-val="Ya">Ya</button>
+              <button type="button" class="chip" data-tri="sadar" data-val="Tidak">Tidak</button>
+              <button type="button" class="chip" data-tri="sadar" data-val="Tidak tahu">Tidak tahu</button>
+            </div>
+            <p class="tri-q">Ada perdarahan berat?</p>
+            <div class="chips" data-tri-group="darah">
+              <button type="button" class="chip" data-tri="darah" data-val="Ya">Ya</button>
+              <button type="button" class="chip" data-tri="darah" data-val="Tidak">Tidak</button>
+              <button type="button" class="chip" data-tri="darah" data-val="Tidak tahu">Tidak tahu</button>
+            </div>
+            <label class="check"><input type="checkbox" id="needTow" /> Kendaraan juga butuh derek</label>
+            <p class="fineprint tight" id="needTowNote">Derek menyusul dan membawa kendaraan ke gerbang tol terdekat, gratis.</p>
+          </div>
           <div class="chips" id="issueChips" role="radiogroup" aria-label="Jenis masalah">
             <button type="button" class="chip" data-issue="Mogok / mesin mati">🔧 Mogok / mesin mati</button>
             <button type="button" class="chip" data-issue="Ban bocor">🛞 Ban bocor</button>
@@ -156,7 +211,7 @@
             <button type="button" class="chip" data-issue="Kecelakaan">💥 Kecelakaan</button>
             <button type="button" class="chip" data-issue="Lainnya">❔ Lainnya</button>
           </div>
-          <p class="warn" id="crashNote" hidden>Kalau ada yang terluka, petugas ambulans ikut diberangkatkan bersama derek (simulasi).</p>
+          <p class="warn" id="crashNote" hidden>Ada yang terluka? <button type="button" class="link-btn" data-svc="ambulans">Pindah ke Emergency</button> supaya ambulans dikirim.</p>
 
           <h3>Posisi kendaraan</h3>
           <div class="chips" id="laneChips" role="radiogroup" aria-label="Posisi kendaraan">
@@ -241,6 +296,13 @@
             <button type="button" class="btn-ghost wide" data-action="fare-change">Ganti tujuan</button>
           </div>
 
+          <div class="amb-card" id="ambCard" hidden>
+            <div class="amb-row"><span>🚑 Layanan</span><b>Emergency · ambulans</b></div>
+            <div class="amb-row"><span>Biaya</span><b>Sesuai ketentuan</b></div>
+            <div class="amb-row" id="ambTriRow"><span>Triase</span><b id="ambTri">-</b></div>
+            <div class="amb-row"><span>Rumah sakit tujuan</span><b id="ambRs">RS Mitra Sehat (ilustrasi)</b></div>
+            <div class="tow2" id="tow2Box" hidden><span class="tow2-ic">🚚</span><div><b>Derek pendamping</b><small id="tow2Status">Menunjuk unit derek...</small></div></div>
+          </div>
           <ol class="steps" id="steps">
             <li data-step="0"><span class="dot"></span><div><b>Diterima</b><small>Tiket dibuat, petugas ditunjuk</small></div><time></time></li>
             <li data-step="1"><span class="dot"></span><div><b>Petugas berangkat</b><small>Derek meninggalkan pos</small></div><time></time></li>
@@ -279,7 +341,7 @@
 
           <div class="safety-card" data-reporter-only>
             <b>Sambil menunggu</b>
-            <ul>
+            <ul id="safetyShort">
               <li>Nyalakan lampu hazard.</li>
               <li>Keluar lewat pintu kiri, lalu tunggu di balik pagar pembatas.</li>
               <li>Jangan berdiri di depan atau di belakang kendaraan.</li>
@@ -359,7 +421,7 @@
 
       <div class="modal" id="modal-safety" hidden role="dialog" aria-label="Panduan aman">
         <div class="modal-head"><b>Panduan aman saat menunggu</b><button type="button" class="icon-btn" data-close aria-label="Tutup">✕</button></div>
-        <ol class="safety-list">
+        <ol class="safety-list" id="safetyLong">
           <li><b>Nyalakan lampu hazard</b> agar kendaraan terlihat dari jauh, terutama malam hari.</li>
           <li><b>Keluar lewat pintu kiri</b> (sisi bahu jalan), jangan lewat sisi lajur.</li>
           <li><b>Tunggu di balik pagar pembatas</b> (guardrail), jauh dari arus kendaraan.</li>
@@ -424,8 +486,8 @@
           <span>Kecepatan</span>
           <div class="seg" role="group" aria-label="Kecepatan demo">
             <button type="button" data-speed="1">1x</button>
-            <button type="button" data-speed="3">3x</button>
             <button type="button" data-speed="10">10x</button>
+            <button type="button" data-speed="30">30x</button>
           </div>
         </div>
         <div class="demo-actions">
@@ -433,7 +495,7 @@
           <button type="button" class="btn-ghost" data-action="family">Buka mode keluarga</button>
           <button type="button" class="btn-ghost danger" data-action="reset">Ulangi demo</button>
         </div>
-        <p class="demo-note">Waktu dipercepat untuk demo. Semua nama, pelat, nomor tiket, dan panggilan adalah rekaan. Prototype konsep Kelompok 9, bukan aplikasi resmi.</p>
+        <p class="demo-note">ETA dihitung dari jarak rute di peta: derek ± 50 km/jam, ambulans ± 70 km/jam. 1x = waktu nyata, 10x dan 30x hanya mempercepat demo. Semua nama, pelat, nomor tiket, dan panggilan adalah rekaan. Prototype konsep Kelompok 9, bukan aplikasi resmi.</p>
       </div>
 
     </div>
@@ -441,6 +503,6 @@
 </div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

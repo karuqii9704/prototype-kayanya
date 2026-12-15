@@ -8,28 +8,65 @@
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
   const KEY = 'travoyHelpDemo.v2';
-  const SPEED_KEY = 'travoyHelpDemo.speed';
-  const SCALE = 7; // 1 detik demo setara 7 detik dunia nyata (untuk jam & ETA)
-  const T = { assign: 4, depart: 10, travelStart: 16, travelEnd: 100, load: 6 };
+  const SPEED_KEY = 'travoyHelpDemo.speed2';
+  const SCALE = 1; // waktu simulasi = waktu nyata; tombol kecepatan demo hanya memadatkan waktu
+  // Kecepatan rata-rata (m/detik) di tol malam hari, dipakai untuk ETA dari jarak rute di peta
+  const VKMH = { derek: 50, ambulans: 70, derekMuat: 40, keRs: 60 };
+  const ms = kmh => kmh / 3.6;
+  // Timeline dalam detik sejak laporan dibuat. Perjalanan dihitung dari panjang rute sebenarnya.
+  const T = {
+    get assign() { return isAmb() ? 20 : 35; },          // menunjuk petugas
+    get depart() { return isAmb() ? 75 : 150; },         // persiapan unit sebelum berangkat
+    get travelStart() { return this.depart + 15; },
+    get travelEnd() { return this.travelStart + travelSec(); },
+    get load() { return isAmb() ? 420 : 300; }           // penanganan di lokasi
+  };
+  function routeMeters(R) { let m = 0; for (let i = 1; i < (R || []).length; i++) m += hav(R[i - 1], R[i]); return m; }
+  function approachMeters() {
+    if (state.routeM) return state.routeM;
+    const l = state.loc || SIM_LOC;
+    return hav([l.lat + 0.006, l.lng + 0.034], [l.lat, l.lng]) * 1.35; // perkiraan sebelum rute selesai dihitung
+  }
+  function travelSec() { return Math.round(approachMeters() / ms(isAmb() ? VKMH.ambulans : VKMH.derek)); }
   // Derek ke tujuan: durasi dalam detik demo, arah titik tujuan relatif dari lokasi pengguna (ilustrasi)
   const TOW = {
     gerbang: { dur: 24, off: [-0.003, -0.026], icon: '🚧' },
     bengkel: { dur: 48, off: [0.012, -0.06], icon: '🔧' },
-    rumah: { dur: 72, off: [-0.01, -0.125], icon: '🏠' }
+    rumah: { dur: 72, off: [-0.01, -0.125], icon: '🏠' },
+    rs: { dur: 36, off: [0.016, -0.045], icon: '🏥' }
   };
-  function towKey() { return TOW[state.dest] ? state.dest : 'gerbang'; }
+  function isAmb() { return state.svc === 'ambulans'; }
+  function towKey() { return isAmb() ? 'rs' : TOW[state.dest] && state.dest !== 'rs' ? state.dest : 'gerbang'; }
+  function vw() { return isAmb() ? 'ambulans' : 'derek'; }
+  function vIc() { return isAmb() ? '🚑' : '🚚'; }
+  function vCls() { return isAmb() ? 'mk-tow amb' : 'mk-tow'; }
   function towStart() { return T.travelEnd + T.load; }
-  function towEnd() { return towStart() + TOW[towKey()].dur; }
-  function finishAt() { return towEnd() + 3; }
+  function towMeters() {
+    if (state.towRoute && state.towFor === towKey()) return state.towM || (state.towM = routeMeters(state.towRoute));
+    const l = state.loc || SIM_LOC, o = TOW[towKey()].off;
+    return hav([l.lat, l.lng], [l.lat + o[0], l.lng + o[1]]) * 1.3;
+  }
+  function towEnd() { return towStart() + Math.round(towMeters() / ms(isAmb() ? VKMH.keRs : VKMH.derekMuat)); }
+  function finishAt() { return towEnd() + 60; }
   function stepAt() { return [0, T.depart, T.travelStart, T.travelEnd, towStart(), towEnd()]; }
-  const STEP_LABEL = ['Diterima', 'Petugas berangkat', 'Dalam perjalanan', 'Tiba di lokasi', 'Diderek ke tujuan', 'Selesai'];
+  const STEPS_DEREK = [
+    ['Diterima', 'Tiket dibuat, petugas ditunjuk'], ['Petugas berangkat', 'Derek meninggalkan pos'],
+    ['Dalam perjalanan', 'Posisi derek tampil di peta'], ['Tiba di lokasi', 'Petugas menangani kendaraanmu'],
+    ['Diderek ke tujuan', 'Rute derek tampil di peta'], ['Selesai', 'Sampai di tujuan, bantuan tuntas']];
+  const STEPS_AMB = [
+    ['Diterima', 'Tiket dibuat, tim medis ditunjuk'], ['Ambulans berangkat', 'Ambulans meninggalkan pos'],
+    ['Dalam perjalanan', 'Posisi ambulans tampil di peta'], ['Tiba di lokasi', 'Petugas medis menangani korban'],
+    ['Menuju RS', 'Korban dibawa ke rumah sakit'], ['Selesai', 'Korban diserahkan ke rumah sakit']];
+  const STEP_LABEL = new Proxy([], { get: (a, k) => (isAmb() ? STEPS_AMB : STEPS_DEREK)[k] ? (isAmb() ? STEPS_AMB : STEPS_DEREK)[k][0] : a[k] });
   const SIM_LOC = { lat: -6.2096, lng: 106.6990, label: 'Tol Jakarta-Tangerang, arah Tangerang' };
-  const PIC = { name: 'Budi Santoso', unit: 'Derek JT-07 · B 9417 TRH' };
+  const PIC_DEREK = { name: 'Budi Santoso', unit: 'Derek JT-07 · B 9417 TRH' };
+  const PIC_AMB = { name: 'Ns. Rina Hapsari', unit: 'Ambulans JM-03 · B 1192 TRA' };
+  const PIC = new Proxy({}, { get: (o, k) => (isAmb() ? PIC_AMB : PIC_DEREK)[k] });
 
   const params = new URLSearchParams(location.search);
   const VIEWER = params.has('lacak');
 
-  let speed = Number(localStorage.getItem(SPEED_KEY)) || 1;
+  let speed = Number(localStorage.getItem(SPEED_KEY)) || 10;
   let state = VIEWER ? viewerState() : (load() || freshState());
   let pendingLoc = null;
   let map, userMk, towMk, postMk, routeLine, remainLine, follow = true;
@@ -43,11 +80,18 @@
       view: 'home', active: false, ticket: null, issue: null, lane: 'Bahu jalan', pax: 2, vulnerable: false,
       loc: null, route: null, startWall: 0, elapsedBase: 0, segStart: 0,
       fired: [], notifs: [], unread: 0, chat: [], done: false, rating: 0, likes: [], feedback: '',
-      attachCount: 0, channel: 'app', dest: null, fareOk: false, clockOffset: null
+      attachCount: 0, channel: 'app', dest: null, fareOk: false, clockOffset: null,
+      svc: 'derek', tri: { korban: null, sadar: null, darah: null }, needTow: false
     };
   }
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.view ? s : null; } catch (e) { return null; }
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (!s || !s.view) return null;
+      if (!s.svc) s.svc = 'derek';
+      if (!s.tri) s.tri = { korban: null, sadar: null, darah: null };
+      return s;
+    } catch (e) { return null; }
   }
   function save() { if (!VIEWER) try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* abaikan */ } }
 
@@ -62,6 +106,7 @@
     s.issue = params.get('i') || 'Mogok / mesin mati';
     s.elapsedBase = 0; s.segStart = shareStart; s.viewerSpeed = sp;
     s.clockOffset = Number(params.get('co')) || 0; s.dest = params.get('d') || null; s.fareOk = true;
+    s.svc = params.get('sv') === 'ambulans' ? 'ambulans' : 'derek'; s.needTow = params.get('nt') === '1';
     return s;
   }
 
@@ -75,7 +120,7 @@
   function rebase() { state.elapsedBase = elapsed(); state.segStart = Date.now(); }
   function stepIndex(e) { let i = 0; stepAt().forEach((t, k) => { if (e >= t) i = k; }); return i; }
   function travelFrac(e) { return Math.min(1, Math.max(0, (e - T.travelStart) / (T.travelEnd - T.travelStart))); }
-  function etaMin(e) { return Math.max(1, Math.ceil((T.travelEnd - e) * SCALE / 60)); }
+  function etaMin(e) { return Math.max(1, Math.ceil((T.travelEnd - e) / 60)); }
   // Jam simulasi: konteks pulang lembur, jadi jam di aplikasi dimulai 22.15 saat halaman dibuka
   const HOME_OFFSET = (() => { const n = new Date(); const t = new Date(n); t.setHours(22, 15, 0, 0); return t.getTime() - n.getTime(); })();
   function clockOffset() { return state.active && state.clockOffset != null ? state.clockOffset : HOME_OFFSET; }
@@ -93,6 +138,7 @@
     closeModal();
     if (view === 'home') renderHome();
     if (view === 'report') enterReport();
+    if (view === 'choose') { pendingLoc = pendingLoc || null; }
     if (view === 'track') enterTrack();
     if (view === 'survey') renderSurvey();
     save();
@@ -102,7 +148,7 @@
     const sos = $('.sos');
     if (state.active && !state.done) {
       sos.querySelector('b').textContent = 'Pantau bantuan aktif';
-      sos.querySelector('small').textContent = 'Tiket ' + state.ticket + ' · ' + STEP_LABEL[stepIndex(elapsed())];
+      sos.querySelector('small').textContent = (isAmb() ? 'Emergency · ' : 'Towing · ') + 'Tiket ' + state.ticket + ' · ' + STEP_LABEL[stepIndex(elapsed())];
     } else {
       sos.querySelector('b').textContent = 'Bantuan Darurat';
       sos.querySelector('small').textContent = 'Mogok, ban bocor, kecelakaan, atau kehabisan BBM';
@@ -112,11 +158,22 @@
 
   /* ---------------- Report ---------------- */
   function enterReport() {
-    $$('#issueChips .chip').forEach(c => c.classList.toggle('on', c.dataset.issue === state.issue));
+    const amb = isAmb();
+    $('#reportTitle').textContent = amb ? 'Emergency' : 'Minta derek';
+    $('#ambBanner').hidden = !amb;
+    $('#ambBlock').hidden = !amb;
+    $('#ambIssueChips').hidden = !amb;
+    $('#issueChips').hidden = amb;
+    const valid = $$((amb ? '#ambIssueChips' : '#issueChips') + ' [data-issue]').map(c => c.dataset.issue);
+    if (!valid.includes(state.issue)) state.issue = amb ? 'Kecelakaan' : null;
+    $$('[data-issue]').forEach(c => c.classList.toggle('on', c.dataset.issue === state.issue));
+    $$('[data-tri]').forEach(c => c.classList.toggle('on', state.tri && state.tri[c.dataset.tri] === c.dataset.val));
+    $('#needTow').checked = !!state.needTow;
+    $('#sendBtn').textContent = amb ? 'Kirim permintaan ambulans' : 'Kirim permintaan bantuan';
     $$('#laneChips .chip').forEach(c => c.classList.toggle('on', c.dataset.lane === state.lane));
     $('#paxOut').textContent = state.pax;
     $('#vulnerable').checked = state.vulnerable;
-    $('#crashNote').hidden = state.issue !== 'Kecelakaan';
+    $('#crashNote').hidden = amb || state.issue !== 'Kecelakaan';
     if (!pendingLoc) requestLocation();
     updateSendBtn();
   }
@@ -169,7 +226,8 @@
       active: true, done: false, ticket: makeTicket(), loc: pendingLoc, route: null,
       startWall: Date.now(), elapsedBase: 0, segStart: Date.now(), fired: [], chat: [], notifs: [], unread: 0,
       rating: 0, likes: [], feedback: '', channel: channel || 'app', attachCount: attachments.length,
-      dest: null, fareOk: false, clockOffset: HOME_OFFSET, towRoute: null, towFor: null
+      dest: null, fareOk: isAmb(), clockOffset: HOME_OFFSET, towRoute: null, towFor: null, routeM: null, towM: null,
+      needTow: isAmb() && !!state.needTow
     });
     clearTowLayers();
     pendingLoc = null;
@@ -181,7 +239,7 @@
     if (btn.disabled) return;
     btn.disabled = true; btn.classList.add('loading'); btn.textContent = 'Mengirim laporan...';
     setTimeout(() => {
-      btn.classList.remove('loading'); btn.textContent = 'Kirim permintaan bantuan';
+      btn.classList.remove('loading'); btn.textContent = isAmb() ? 'Kirim permintaan ambulans' : 'Kirim permintaan bantuan';
       createTicket('app');
     }, 1200);
   }
@@ -319,7 +377,7 @@
     const r = await pr;
     if (towPromise === pr) towPromise = null;
     if (!state.active || key !== towKey()) return;
-    state.towRoute = r; state.towFor = key; towCum = null;
+    state.towRoute = r; state.towFor = key; state.towM = Math.round(routeMeters(r)); towCum = null;
     save(); tick(true);
   }
   function towPrep() {
@@ -329,7 +387,7 @@
   }
   function towLen() { return towCum ? towCum[towCum.length - 1] : 0; }
   function towFrac(e) { return Math.min(1, Math.max(0, (e - towStart()) / (towEnd() - towStart()))); }
-  function towEta(e) { return Math.max(1, Math.ceil((towEnd() - e) * SCALE / 60)); }
+  function towEta(e) { return Math.max(1, Math.ceil((towEnd() - e) / 60)); }
   function towPointAt(f) {
     const R = state.towRoute, target = f * towLen();
     let i = 1;
@@ -517,12 +575,14 @@
       routePromise = null;
       if (!state.active || state.route) { drawRoute(); return; }
       state.route = route;
+      state.routeM = Math.round(routeMeters(route));
       if (state.loc.source === 'sim') {
         const end = state.route[state.route.length - 1];
         state.loc = { lat: end[0], lng: end[1], source: 'sim' };
       }
       save();
     }
+    if (state.route && !state.routeM) state.routeM = Math.round(routeMeters(state.route));
     drawRoute();
     follow = true;
     tick(true);
@@ -536,7 +596,7 @@
       routeLine = L.polyline(R, { color: '#0b3a78', weight: 5, opacity: .22, dashArray: '2 9', lineCap: 'round' }).addTo(map);
       remainLine = L.polyline(R, { color: '#12519f', weight: 5, opacity: .9 }).addTo(map);
       postMk = L.marker(R[0], { icon: divIcon('mk-post', '🏢', 28), title: 'Pos layanan (rekaan)' }).addTo(map);
-      towMk = L.marker(R[0], { icon: divIcon('mk-tow', '🚚', 40), zIndexOffset: 800, title: 'Derek' }).addTo(map);
+      towMk = L.marker(R[0], { icon: divIcon(vCls(), vIc(), 40), zIndexOffset: 800, title: isAmb() ? 'Ambulans' : 'Derek' }).addTo(map);
       userMk = L.marker(R[R.length - 1], { icon: divIcon('mk-user', '', 22), zIndexOffset: 700, title: 'Lokasimu' }).addTo(map);
     } else {
       routeLine.setLatLngs(R); postMk.setLatLng(R[0]); userMk.setLatLng(R[R.length - 1]);
@@ -546,19 +606,58 @@
 
   function fmtKm(m) { return m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.max(0, Math.round(m / 10) * 10) + ' m'; }
 
+  let stepsMode = null;
+  function renderModeUi() {
+    const mode = isAmb() ? 'amb' : 'derek';
+    if (stepsMode === mode) return;
+    stepsMode = mode;
+    const list = isAmb() ? STEPS_AMB : STEPS_DEREK;
+    $$('#steps li').forEach((li, k) => { li.querySelector('b').textContent = list[k][0]; li.querySelector('small').textContent = list[k][1]; });
+    $('#safetyShort').innerHTML = (isAmb() ? SAFETY_AMB_SHORT : SAFETY_DEREK_SHORT).map(x => '<li>' + x + '</li>').join('');
+    $('#safetyLong').innerHTML = (isAmb() ? SAFETY_AMB_LONG : SAFETY_DEREK_LONG).map(x => '<li>' + x + '</li>').join('');
+    $('#ambCard').hidden = !isAmb();
+    $('#map').setAttribute('aria-label', isAmb() ? 'Peta posisi ambulans dan lokasimu' : 'Peta posisi derek dan lokasimu');
+  }
+  function triText() {
+    const t = state.tri || {};
+    const parts = [];
+    if (t.korban) parts.push(t.korban + ' korban');
+    if (t.sadar) parts.push('sadar: ' + t.sadar.toLowerCase());
+    if (t.darah) parts.push('perdarahan berat: ' + t.darah.toLowerCase());
+    return parts.length ? parts.join(' · ') : 'Belum diisi, petugas menilai di lokasi';
+  }
+  function tow2Start() { return 165; } // derek bersiap ± 2,5 menit lalu berangkat
+  function tow2Arrive() { return tow2Start() + Math.round(approachMeters() / ms(VKMH.derek)); }
+  function renderAmbCard(e) {
+    if (!isAmb()) return;
+    $('#ambTri').textContent = triText();
+    $('#ambRs').textContent = DEST.rs.label;
+    const box = $('#tow2Box');
+    box.hidden = !state.needTow;
+    if (!state.needTow) return;
+    let st;
+    if (e < T.assign + 2) st = 'Menunjuk unit derek...';
+    else if (e < tow2Start()) st = 'Pak Dedi (Derek JT-11) bersiap berangkat';
+    else if (e < tow2Arrive()) st = 'Menuju lokasi kendaraan · ' + Math.max(1, Math.ceil((tow2Arrive() - e) / 60)) + ' menit lagi, tiba ' + hhmm(simDate(tow2Arrive()));
+    else st = 'Sudah di lokasi. Kendaraanmu dibawa ke gerbang tol terdekat, gratis.';
+    $('#tow2Status').textContent = st;
+  }
+
   function renderTrack(e) {
     const si = stepIndex(e);
+    renderModeUi();
+    renderAmbCard(e);
     $$('#steps li').forEach((li, k) => {
       li.classList.toggle('done', k < si || (k === 5 && si === 5));
       li.classList.toggle('active', k === si && si < 5);
-      li.querySelector('time').textContent = k <= si ? hhmm(simDate(stepAt()[k])) : '';
+      li.querySelector('time').textContent = k <= si ? hhmm(simDate(stepAt()[k])) : (k === si + 1 && (k !== 4 || state.fareOk) ? '± ' + hhmm(simDate(stepAt()[k])) : '');
     });
     const badge = $('#statusBadge');
     badge.textContent = STEP_LABEL[si];
     badge.classList.toggle('arrived', si >= 3);
 
     if (e >= T.assign) { $('#picName').textContent = PIC.name; $('#picUnit').textContent = PIC.unit; }
-    else { $('#picName').textContent = 'Menunjuk petugas...'; $('#picUnit').textContent = 'Mencari unit derek terdekat'; }
+    else { $('#picName').textContent = 'Menunjuk petugas...'; $('#picUnit').textContent = 'Mencari unit ' + vw() + ' terdekat'; }
 
     const f = travelFrac(e);
     const total = routeLen();
@@ -566,29 +665,33 @@
       $('#etaLabel').textContent = 'Perkiraan tiba';
       $('#etaVal').textContent = etaMin(e);
       $('#etaUnit').hidden = false;
-      $('#distVal').textContent = total ? fmtKm(total * (1 - f)) + ' dari lokasimu' : 'Menghitung jarak...';
+      $('#distVal').textContent = (total ? fmtKm(total * (1 - f)) + ' dari lokasimu' : 'Menghitung rute...') + ' · tiba pukul ' + hhmm(simDate(T.travelEnd));
     } else if (si === 3) {
       $('#etaLabel').textContent = 'Status';
       $('#etaVal').textContent = 'Tiba'; $('#etaUnit').hidden = true;
-      $('#distVal').textContent = !VIEWER && !state.fareOk ? 'Menunggu persetujuan tarif darimu' : 'Petugas sedang menangani kendaraanmu';
+      $('#distVal').textContent = isAmb() ? 'Petugas medis sedang menangani korban' : !VIEWER && !state.fareOk ? 'Menunggu persetujuan tarif darimu' : 'Petugas sedang menangani kendaraanmu';
     } else if (si === 4) {
       towPrep();
       $('#etaLabel').textContent = 'Tiba di ' + DEST[towKey()].short;
       $('#etaVal').textContent = towEta(e);
       $('#etaUnit').hidden = false;
-      $('#distVal').textContent = towLen() ? 'Kendaraanmu diderek · ' + fmtKm(towLen() * (1 - towFrac(e))) + ' lagi' : 'Kendaraanmu sedang dinaikkan ke derek';
+      $('#distVal').textContent = isAmb()
+        ? (towLen() ? 'Menuju RS · ' + fmtKm(towLen() * (1 - towFrac(e))) + ' lagi · tiba pukul ' + hhmm(simDate(towEnd())) : 'Korban sedang dinaikkan ke ambulans')
+        : (towLen() ? 'Diderek · ' + fmtKm(towLen() * (1 - towFrac(e))) + ' lagi · tiba pukul ' + hhmm(simDate(towEnd())) : 'Kendaraanmu sedang dinaikkan ke derek');
     } else {
       $('#etaLabel').textContent = 'Status';
       $('#etaVal').textContent = 'Selesai'; $('#etaUnit').hidden = true;
-      $('#distVal').textContent = 'Sampai di ' + DEST[towKey()].short + '. Bantuan tuntas.';
+      $('#distVal').textContent = isAmb() ? 'Korban sudah diserahkan ke ' + DEST.rs.short + '.' : 'Sampai di ' + DEST[towKey()].short + '. Bantuan tuntas.';
     }
 
     if (!VIEWER) {
       $('#surveyBtn').hidden = si < 5;
       $('#cancelBtn').hidden = si >= 3;
       const sw = $('#skipWaitBtn');
-      sw.hidden = !(si < 3 || si === 4);
-      sw.innerHTML = si === 4 ? '⏭ Lewati, sudah sampai tujuan <small>(demo)</small>' : '⏭ Lewati, derek sudah tiba <small>(demo)</small>';
+      sw.hidden = !(si < 3 || si === 4 || (si === 3 && state.fareOk));
+      sw.innerHTML = si === 4 ? '⏭ Lewati, sudah sampai tujuan <small>(demo)</small>'
+        : si === 3 ? '⏭ Lewati penanganan di lokasi <small>(demo)</small>'
+        : '⏭ Lewati, ' + vw() + ' sudah tiba <small>(demo)</small>';
     }
     renderFare(si);
 
@@ -597,8 +700,9 @@
     if (towPhaseShown) {
       clearTowLayers();
       if (userMk) userMk.setOpacity(1);
-      if (towMk) towMk.setIcon(divIcon('mk-tow', '🚚', 40));
+      if (towMk) towMk.setIcon(divIcon(vCls(), vIc(), 40));
     }
+    renderTow2(e);
     if (map && state.route && routeCum) {
       const { p, i } = pointAt(f);
       towMk.setLatLng(p);
@@ -610,16 +714,26 @@
     }
   }
 
+  let tow2Mk = null;
+  function renderTow2(e) {
+    if (!map || !state.route || !routeCum) return;
+    const want = isAmb() && state.needTow && e >= tow2Start();
+    if (!want) { if (tow2Mk) { map.removeLayer(tow2Mk); tow2Mk = null; } return; }
+    if (!tow2Mk) tow2Mk = L.marker(state.route[0], { icon: divIcon('mk-tow', '🚚', 34), zIndexOffset: 750, title: 'Derek pendamping' }).addTo(map);
+    tow2Mk.setLatLng(pointAt(Math.min(1, Math.max(0, (e - tow2Start()) / (tow2Arrive() - tow2Start())))).p);
+  }
   function renderTow(e, si) {
     towPrep();
+    renderTow2(e);
     const R = state.towRoute;
     if (!towPhaseShown) {
       towPhaseShown = true;
       if (remainLine) remainLine.setLatLngs([]);
-      if (userMk) userMk.setOpacity(0);
-      if (towMk) towMk.setIcon(divIcon('mk-tow loaded', '🚚', 40));
-      towLine = L.polyline(R, { color: '#1f9d55', weight: 5, opacity: .25, dashArray: '2 9', lineCap: 'round' }).addTo(map);
-      towRemain = L.polyline(R, { color: '#1f9d55', weight: 6, opacity: .9 }).addTo(map);
+      if (userMk && !isAmb()) userMk.setOpacity(0);
+      if (towMk) towMk.setIcon(divIcon(isAmb() ? 'mk-tow amb' : 'mk-tow loaded', vIc(), 40));
+      const col = isAmb() ? '#d93a2b' : '#1f9d55';
+      towLine = L.polyline(R, { color: col, weight: 5, opacity: .25, dashArray: '2 9', lineCap: 'round' }).addTo(map);
+      towRemain = L.polyline(R, { color: col, weight: 6, opacity: .9 }).addTo(map);
       destMk = L.marker(R[R.length - 1], { icon: divIcon('mk-dest', TOW[towKey()].icon, 32), zIndexOffset: 600, title: DEST[towKey()].label }).addTo(map);
       follow = true;
       fitMap(R, { animate: true });
@@ -632,6 +746,7 @@
   /* ---------------- Notifikasi (banner di dalam halaman) ---------------- */
   function events() {
     const who = VIEWER ? 'Joko' : 'kamu';
+    if (isAmb()) return ambEvents(who);
     return [
       { id: 'recv', at: 0, icon: '📝', title: 'Laporan diterima', body: () => state.channel === 'call' ? 'Operator call center membuat tiket ' + state.ticket + ' untuk ' + who + '. Sedang menunjuk petugas terdekat.' : 'Tiket ' + state.ticket + ' dibuat. Sedang menunjuk petugas terdekat.' },
       { id: 'assign', at: T.assign, icon: '👷', title: 'Petugas ditunjuk', body: () => PIC.name + ' (' + PIC.unit.split(' · ')[0] + ') menangani laporan ' + who + '.' },
@@ -647,6 +762,28 @@
       { id: 'tow', at: towStart(), icon: '🚚', title: 'Kendaraan mulai diderek', body: () => 'Menuju ' + DEST[towKey()].short + '. Perkiraan tiba ' + towEta(towStart()) + ' menit. Lihat rutenya di peta.' },
       { id: 'dropoff', at: towEnd(), icon: TOW[towKey()].icon, title: 'Sampai di tujuan', body: () => 'Kendaraan ' + (VIEWER ? 'Joko' : 'kamu') + ' sudah sampai di ' + DEST[towKey()].short + '.' },
       { id: 'finish', at: finishAt(), icon: '🏁', title: 'Bantuan selesai', body: () => VIEWER ? 'Bantuan untuk Joko sudah tuntas.' : 'Terima kasih sudah menunggu. Yuk, beri penilaian layanan.' }
+    ];
+  }
+
+  function ambEvents(who) {
+    const tri = state.tri || {};
+    const triAny = tri.korban || tri.sadar || tri.darah;
+    return [
+      { id: 'recv', at: 0, icon: '🚨', title: 'Permintaan ambulans diterima', body: () => (state.channel === 'call' ? 'Operator call center membuat tiket ' : 'Tiket ') + state.ticket + ' dibuat. Tim medis terdekat sedang ditunjuk.' },
+      { id: 'assign', at: T.assign, icon: '🧑‍⚕️', title: 'Tim medis ditunjuk', body: () => PIC.name + ' (' + PIC.unit.split(' · ')[0] + ') menangani laporan ' + who + '.' },
+      ...(triAny ? [{ id: 'triage', at: T.assign + 1, icon: '🩺', title: 'Triase sudah dibaca', body: () => 'Tim menyiapkan peralatan sesuai info: ' + triText() + '.' }] : []),
+      ...(state.attachCount > 0 ? [{ id: 'media', at: T.assign + 2, icon: '📷', title: 'Foto/video sudah dilihat', body: () => PIC.name + ' sudah melihat ' + state.attachCount + ' lampiran kondisi lapangan.' }] : []),
+      ...(state.needTow ? [{ id: 'tow2', at: T.assign + 3, icon: '🚚', title: 'Derek juga ditugaskan', body: () => 'Derek menyusul setelah ambulans dan membawa kendaraan ke gerbang tol terdekat, gratis.' }] : []),
+      { id: 'depart', at: T.depart, icon: '🚑', title: 'Ambulans berangkat', body: () => 'Ambulans berangkat dari pos layanan, ' + fmtKm(routeLen()) + ' dari lokasi ' + who + '.' },
+      { id: 'msg', at: T.depart + 3, icon: '💬', title: 'Pesan dari ' + PIC.name, body: () => greet() + ', Pak Joko. Ambulans menuju lokasi. Tetap di balik pagar pembatas, dan jangan pindahkan korban kecuali ada bahaya.', chat: true },
+      { id: 'travel', at: T.travelStart, icon: '📍', title: 'Dalam perjalanan', body: () => 'Posisi ambulans tampil langsung di peta. Perkiraan tiba ' + etaMin(T.travelStart) + ' menit.' },
+      { id: 'half', at: T.travelStart + (T.travelEnd - T.travelStart) * 0.5, icon: '⏱️', title: 'Ambulans sudah setengah jalan', body: () => 'Sekitar ' + etaMin(elapsed()) + ' menit lagi.' },
+      { id: 'near', at: T.travelStart + (T.travelEnd - T.travelStart) * 0.85, icon: '🔔', title: 'Ambulans sudah dekat', body: () => 'Ambulans kurang dari ' + fmtKm(routeLen() * 0.15 + 50) + '. Nyalakan hazard supaya mudah ditemukan.' },
+      { id: 'arrive', at: T.travelEnd, icon: '✅', title: 'Ambulans tiba di lokasi', body: () => 'Tim ' + PIC.name + ' sudah sampai. Ikuti arahan petugas medis.' },
+      ...(state.needTow ? [{ id: 'tow2arr', at: tow2Arrive(), icon: '🚚', title: 'Derek tiba di lokasi', body: () => 'Kendaraan ' + who + ' dibawa ke gerbang tol terdekat, gratis.' }] : []),
+      { id: 'tow', at: towStart(), icon: '🚑', title: 'Menuju rumah sakit', body: () => 'Korban dibawa ke ' + DEST.rs.short + '. Perkiraan tiba ' + towEta(towStart()) + ' menit.' },
+      { id: 'dropoff', at: towEnd(), icon: '🏥', title: 'Tiba di rumah sakit', body: () => 'Korban sudah diserahkan ke tim IGD ' + DEST.rs.short + '.' },
+      { id: 'finish', at: finishAt(), icon: '🏁', title: 'Bantuan selesai', body: () => VIEWER ? 'Penanganan darurat untuk Joko sudah tuntas.' : 'Semoga lekas pulih. Kalau sempat, beri penilaian layanan.' }
     ];
   }
 
@@ -762,8 +899,8 @@
       callTimer = setInterval(() => { sec++; st.textContent = clock(); }, 1000);
       if (active) {
         const e = elapsed();
-        const eta = stepIndex(e) >= 4 ? 'kendaraan Bapak sedang diderek ke ' + DEST[towKey()].short : stepIndex(e) >= 3 ? 'petugas sudah di lokasi Bapak' : 'derek sedang menuju lokasi Bapak, sekitar ' + etaMin(e) + ' menit lagi';
-        line('<b>Operator melihat tiket ' + state.ticket + ', lokasimu, dan posisi derek.</b>');
+        const eta = stepIndex(e) >= 4 ? (isAmb() ? 'korban sedang dibawa ke ' + DEST.rs.short : 'kendaraan Bapak sedang diderek ke ' + DEST[towKey()].short) : stepIndex(e) >= 3 ? 'petugas sudah di lokasi Bapak' : vw() + ' sedang menuju lokasi Bapak, sekitar ' + etaMin(e) + ' menit lagi';
+        line('<b>Operator melihat tiket ' + state.ticket + ', lokasimu, dan posisi ' + vw() + '.</b>');
         line('<span class="op">Operator:</span> "' + greet() + ', Pak Joko. Laporan Bapak sudah kami terima, ' + eta + '. Bapak tidak perlu mengulang cerita."');
         doneBtn.disabled = false;
         return;
@@ -797,7 +934,7 @@
     setTimeout(() => {
       if ($('#modal-officercall').hidden) return;
       const e = elapsed();
-      st.textContent = stepIndex(e) >= 4 ? '"Kita sedang menuju ' + DEST[towKey()].short + ', Pak. Sekitar ' + towEta(e) + ' menit lagi."' : stepIndex(e) >= 3 ? '"Saya sudah di lokasi, Pak. Saya di belakang mobil Bapak."' : '"Halo Pak Joko, saya sekitar ' + etaMin(e) + ' menit lagi. Tetap di balik pagar pembatas ya."';
+      st.textContent = stepIndex(e) >= 4 ? '"Kita sedang menuju ' + DEST[towKey()].short + ', Pak. Sekitar ' + towEta(e) + ' menit lagi."' : stepIndex(e) >= 3 ? (isAmb() ? '"Tim medis sudah di lokasi, Pak. Kami tangani sekarang."' : '"Saya sudah di lokasi, Pak. Saya di belakang mobil Bapak."') : isAmb() ? '"Halo Pak Joko, ambulans sekitar ' + etaMin(e) + ' menit lagi. Jangan pindahkan korban kecuali ada bahaya, ya."' : '"Halo Pak Joko, saya sekitar ' + etaMin(e) + ' menit lagi. Tetap di balik pagar pembatas ya."';
     }, 1800);
   }
 
@@ -851,10 +988,11 @@
     u.searchParams.set('w', String(state.startWall));
     u.searchParams.set('co', String(clockOffset()));
     if (state.dest) u.searchParams.set('d', state.dest);
+    if (isAmb()) { u.searchParams.set('sv', 'ambulans'); if (state.needTow) u.searchParams.set('nt', '1'); }
     if (state.loc) { u.searchParams.set('lat', state.loc.lat.toFixed(5)); u.searchParams.set('lng', state.loc.lng.toFixed(5)); }
     return u.toString();
   }
-  function shareText() { return 'Aku sedang menunggu bantuan di jalan tol. Pantau status dan posisi derek di sini (tiket ' + state.ticket + '):'; }
+  function shareText() { return 'Aku sedang menunggu bantuan di jalan tol. Pantau status dan posisi ' + vw() + ' di sini (tiket ' + state.ticket + '):'; }
   async function copyLink() {
     const url = $('#shareLink').value || shareUrl();
     try { await navigator.clipboard.writeText(url); }
@@ -877,7 +1015,7 @@
   const STAR_TXT = ['Ketuk bintang', 'Sangat kurang', 'Kurang', 'Cukup', 'Baik', 'Sangat baik'];
   function renderSurvey() {
     $$('[data-ticket]').forEach(el => { el.textContent = state.ticket; });
-    $('#surveySummary').textContent = PIC.name + ' tiba sekitar ' + Math.round(T.travelEnd * SCALE / 60) + ' menit setelah laporan dibuat.';
+    $('#surveySummary').textContent = PIC.name + ' tiba sekitar ' + Math.round(T.travelEnd / 60) + ' menit setelah laporan dibuat.';
     paintStars();
     $$('#likeChips .chip').forEach(c => c.classList.toggle('on', state.likes.includes(c.textContent)));
     $('#feedback').value = state.feedback || '';
@@ -896,8 +1034,10 @@
     } catch (e) { /* abaikan */ }
     const rows = [
       ['Tiket', state.ticket], ['Masalah', state.issue], ['Petugas', PIC.name],
-      ['Tujuan derek', state.dest ? DEST[state.dest].label + ' · ' + fareInfo(state.dest).text : '-'],
-      ['Waktu tunggu', '± ' + Math.round(T.travelEnd * SCALE / 60) + ' menit'], ['Penilaian', '★'.repeat(state.rating) + '☆'.repeat(5 - state.rating)]
+      ...(isAmb()
+        ? [['Layanan', 'Emergency · ambulans'], ['Dibawa ke', DEST.rs.label], ['Biaya', 'Sesuai ketentuan']]
+        : [['Tujuan derek', state.dest ? DEST[state.dest].label + ' · ' + fareInfo(state.dest).text : '-']]),
+      ['Waktu tunggu', '± ' + Math.round(T.travelEnd / 60) + ' menit'], ['Penilaian', '★'.repeat(state.rating) + '☆'.repeat(5 - state.rating)]
     ];
     const card = $('#doneCard');
     card.innerHTML = '';
@@ -915,8 +1055,25 @@
   const DEST = {
     gerbang: { label: 'Gerbang tol terdekat', short: 'gerbang tol terdekat', free: true },
     bengkel: { label: 'Bengkel mitra terdekat', short: 'bengkel mitra' },
-    rumah: { label: 'Rumah, Tangerang', short: 'rumah di Tangerang' }
+    rumah: { label: 'Rumah, Tangerang', short: 'rumah di Tangerang' },
+    rs: { label: 'RS Mitra Sehat Tangerang (ilustrasi)', short: 'RS Mitra Sehat (ilustrasi)', free: true }
   };
+  const SAFETY_DEREK_SHORT = ['Nyalakan lampu hazard.', 'Keluar lewat pintu kiri, lalu tunggu di balik pagar pembatas.', 'Jangan berdiri di depan atau di belakang kendaraan.'];
+  const SAFETY_AMB_SHORT = ['Nyalakan lampu hazard.', 'Tunggu di balik pagar pembatas, jauh dari lajur.', 'Jangan pindahkan korban kecuali ada bahaya, misalnya api.', 'Ikuti arahan petugas medis dan operator.'];
+  const SAFETY_DEREK_LONG = [
+    '<b>Nyalakan lampu hazard</b> agar kendaraan terlihat dari jauh, terutama malam hari.',
+    '<b>Keluar lewat pintu kiri</b> (sisi bahu jalan), jangan lewat sisi lajur.',
+    '<b>Tunggu di balik pagar pembatas</b> (guardrail), jauh dari arus kendaraan.',
+    '<b>Pasang segitiga pengaman</b> di belakang kendaraan hanya kalau situasinya aman.',
+    '<b>Jangan memperbaiki kendaraan sendiri</b> di lajur jalan.',
+    '<b>Jaga HP tetap aktif</b> supaya petugas bisa menghubungimu.'];
+  const SAFETY_AMB_LONG = [
+    '<b>Nyalakan lampu hazard</b> supaya lokasi kejadian terlihat dan ambulans mudah menemukanmu.',
+    '<b>Tunggu di balik pagar pembatas</b> (guardrail), jauh dari arus kendaraan.',
+    '<b>Jangan memindahkan korban</b> kecuali ada bahaya langsung, misalnya api atau kendaraan yang bisa tertabrak.',
+    '<b>Ajak korban bicara</b> dan temani sampai petugas datang, tanpa memberi makan atau minum.',
+    '<b>Ikuti arahan petugas medis</b> dan operator call center.',
+    '<b>Jaga HP tetap aktif</b> supaya tim medis bisa menghubungimu.'];
   // Tarif derek Golongan I (sedan, jip, pikap): Rp100.000 awal + Rp8.000/km (info publik, dikirim Rifqi)
   const FARE = { base: 100000, perKm: 8000 };
   const rp = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
@@ -946,7 +1103,7 @@
   let fareEdit = false;
   function pickDest(key) {
     if (!DEST[key] || !state.active || state.fareOk) return;
-    state.dest = key; state.towRoute = null; fareEdit = false; save();
+    state.dest = key; state.towRoute = null; state.towM = null; fareEdit = false; save();
     plainToast('🚚', 'Tujuan derek: ' + DEST[key].label, key === 'gerbang' ? 'Gratis, sesuai layanan Travoy saat ini.' : 'Est. ' + fareInfo(key).text + ' (± ' + fareInfo(key).km + ' km). Tarif final dikonfirmasi saat petugas tiba.');
     ensureTowRoute(); tick(true);
   }
@@ -962,7 +1119,7 @@
   function renderFare(si) {
     const card = $('#fareCard'), conf = $('#fareConfirm');
     if (!card) return;
-    if (VIEWER || state.done || state.fareOk) { card.hidden = true; conf.hidden = true; return; }
+    if (VIEWER || state.done || state.fareOk || isAmb()) { card.hidden = true; conf.hidden = true; return; }
     const atSite = si >= 3;
     const choosing = !atSite || fareEdit || !state.dest;
     card.hidden = !choosing;
@@ -982,12 +1139,13 @@
     if (VIEWER || !state.active || state.done) return;
     const e = elapsed();
     if (e < T.travelEnd) { rebase(); state.elapsedBase += T.travelEnd - e; save(); tick(true); }
+    else if (state.fareOk && e >= T.travelEnd && e < towStart()) { rebase(); state.elapsedBase += towStart() - e; save(); tick(true); }
     else if (state.fareOk && e >= towStart() && e < towEnd()) { rebase(); state.elapsedBase += towEnd() - e; save(); tick(true); }
   }
   function skip() {
     if (VIEWER) return;
     if (!state.active) {
-      if (state.view === 'home') { show('report'); return; }
+      if (state.view === 'home' || state.view === 'choose') { if (state.view === 'home') state.svc = 'derek'; show('report'); return; }
       if (state.view === 'report') {
         if (!state.issue) state.issue = 'Mogok / mesin mati';
         if (!pendingLoc) useSim('');
@@ -1003,7 +1161,8 @@
     }
     const e = elapsed();
     if (!state.fareOk && e >= T.travelEnd) { approveFare(); closeModal(); return; }
-    const marks = [T.assign, T.depart, T.travelStart, T.travelStart + 42, T.travelStart + 72, T.travelEnd, towStart(), (towStart() + towEnd()) / 2, towEnd(), finishAt()];
+    const tr = T.travelEnd - T.travelStart;
+    const marks = [T.assign, T.depart, T.travelStart, T.travelStart + tr * 0.5, T.travelStart + tr * 0.86, T.travelEnd, towStart(), (towStart() + towEnd()) / 2, towEnd(), finishAt()];
     const next = marks.find(m => m > e + 0.5);
     if (next != null) { state.elapsedBase += next - e; save(); }
     if (state.view !== 'track') show('track'); else tick(true);
@@ -1013,13 +1172,24 @@
     const keepSpeed = speed;
     localStorage.removeItem(KEY);
     if (VIEWER) { location.href = location.pathname; return; }
-    state = freshState(); speed = keepSpeed; pendingLoc = null;
+    state = freshState(); speed = keepSpeed; pendingLoc = null; stepsMode = null;
     clearAttachments();
     clearTowLayers();
     if (routeLine) { [routeLine, remainLine, postMk, towMk, userMk].forEach(l => map.removeLayer(l)); routeLine = remainLine = postMk = towMk = userMk = null; }
+    if (tow2Mk && map) { map.removeLayer(tow2Mk); tow2Mk = null; }
     $('#toasts').innerHTML = '';
     renderBadges();
     show('home');
+  }
+
+  // Reset demo dari strip kuning: tutup semua, hapus tiket, pilihan, lampiran, survei, timer, dan penyimpanan
+  function fullReset() {
+    closeModal();
+    localStorage.removeItem('travoyHelpSurveys');
+    localStorage.removeItem(KEY);
+    if (VIEWER) { location.href = location.pathname; return; }
+    reset();
+    plainToast('↺', 'Demo diulang dari awal', 'Semua tiket, pilihan, lampiran, dan survei sudah dihapus.');
   }
 
   let cancelArmed = 0;
@@ -1048,7 +1218,19 @@
     if (!t) return;
     if (t.id === 'overlay') return;
     const d = t.dataset;
-    if (t.classList.contains('sos')) { show(state.active && !state.done ? 'track' : 'report'); return; }
+    if (t.classList.contains('sos')) { show(state.active && !state.done ? 'track' : 'choose'); return; }
+    if (d.svc) {
+      if (state.active && !state.done) { show('track'); return; }
+      state.svc = d.svc === 'ambulans' ? 'ambulans' : 'derek';
+      if (state.svc === 'derek') state.needTow = false;
+      save(); show('report'); return;
+    }
+    if (d.tri) {
+      const was = state.tri[d.tri] === d.val;
+      state.tri[d.tri] = was ? null : d.val;
+      $$('[data-tri="' + d.tri + '"]').forEach(c => c.classList.toggle('on', !was && c === t));
+      save(); return;
+    }
     if (d.go) { show(d.go); return; }
     if (d.open) { openModal(d.open); return; }
     if (d.close !== undefined) { closeModal(); return; }
@@ -1056,8 +1238,8 @@
     if (d.soon !== undefined) { plainToast('🧪', 'Belum ada di prototype', 'Fitur ini di luar cakupan uji konsep Travoy Help.'); return; }
     if (d.issue) {
       state.issue = d.issue;
-      $$('#issueChips .chip').forEach(c => c.classList.toggle('on', c === t));
-      $('#crashNote').hidden = d.issue !== 'Kecelakaan';
+      $$('[data-issue]').forEach(c => c.classList.toggle('on', c === t));
+      $('#crashNote').hidden = isAmb() || d.issue !== 'Kecelakaan';
       updateSendBtn(); save(); return;
     }
     if (d.lane) { state.lane = d.lane; $$('#laneChips .chip').forEach(c => c.classList.toggle('on', c === t)); save(); return; }
@@ -1090,12 +1272,14 @@
       case 'call-retry': startCall(); break;
       case 'call-done': finishCall(); break;
       case 'reset': reset(); break;
+      case 'reset-all': fullReset(); break;
       case 'cancel': cancelReq(); break;
       case 'skip-survey': reset(); break;
     }
   });
   $('#overlay').addEventListener('click', () => closeModal());
   $('#vulnerable').addEventListener('change', e => { state.vulnerable = e.target.checked; save(); });
+  $('#needTow').addEventListener('change', e => { state.needTow = e.target.checked; save(); });
 
   /* ---------------- Start ---------------- */
   if (VIEWER) {

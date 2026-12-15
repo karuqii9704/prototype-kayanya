@@ -14,12 +14,14 @@ Kumpulan prototype. Yang pertama: **Travoy Help**.
 
 ### Alur yang bisa dicoba
 
-1. **Bantuan Darurat** di beranda, pilih jenis masalah, posisi kendaraan, dan jumlah orang.
+1. **Bantuan Darurat** di beranda membuka **2 tombol besar: Emergency dan Towing**.
+   - **Emergency (ambulans):** triase cepat yang boleh dilewati (jumlah korban, sadar atau tidak, perdarahan berat), status Diterima, Ambulans berangkat, Dalam perjalanan, Tiba di lokasi, Menuju RS, dengan posisi ambulans live dan ETA. RS tujuan rekaan (ilustrasi), biaya "sesuai ketentuan". Bisa centang **Kendaraan juga butuh derek** supaya derek pendamping ikut dikirim.
+   - **Towing (derek):** pilih jenis masalah, posisi kendaraan, dan jumlah orang.
    Bisa ditambah **foto atau video singkat** kondisi lapangan (maksimal 3, video maksimal 30 detik). File hanya tampil di HP dan tidak diunggah ke mana pun.
 2. **Lokasi otomatis** dari GPS HP. Kalau izin ditolak atau sinyal lemah, prototype memakai lokasi simulasi di Tol Jakarta-Tangerang.
 3. **Satu tiket, satu PIC.** Laporan langsung dapat nomor tiket dan satu petugas penanggung jawab.
 4. **Status bertahap:** Diterima, Petugas berangkat, Dalam perjalanan, Tiba di lokasi, Selesai.
-5. **Posisi derek live** di peta (Leaflet + OpenStreetMap), ETA dan jarak menghitung mundur. Tombol **Lewati, derek sudah tiba** untuk mempercepat demo.
+5. **Posisi derek live** di peta (Leaflet + OpenStreetMap), ETA dihitung dari panjang rute di peta dibagi kecepatan rata-rata tol malam (derek ± 50 km/jam, ambulans ± 70 km/jam, derek bermuatan ± 40 km/jam, ambulans ke RS ± 60 km/jam) ditambah waktu persiapan unit, lalu tampil sebagai menit dan jam tiba. Tombol **Lewati, derek sudah tiba** untuk mempercepat demo.
    Sambil menunggu, pilih **tujuan derek**: gerbang tol terdekat (gratis, seperti layanan Travoy sekarang), bengkel, atau rumah dengan tarif derek Golongan I (Rp100.000 tarif awal + Rp8.000/km, mengacu info publik; cek ketentuan terbaru Jasa Marga). Saat petugas tiba, tarif final muncul dan derek baru jalan setelah disetujui. Lalu peta berganti ke **rute derek menuju tujuan** dengan ETA sendiri.
 6. **Notifikasi** muncul sebagai banner di dalam halaman setiap status berubah, plus daftar notifikasi.
 7. **Bagikan ke keluarga** lewat tautan (Web Share API, WhatsApp, atau salin). Tautan membuka mode keluarga yang hanya menampilkan status.
@@ -29,7 +31,9 @@ Kumpulan prototype. Yang pertama: **Travoy Help**.
 
 Jam di aplikasi disimulasikan mulai pukul 22.15 (konteks pulang lembur), dan sapaan mengikuti jam itu.
 
-**Kontrol demo** (panel kiri di laptop, atau tombol "Kontrol demo" di HP): kecepatan 1x/3x/10x, lewati tahap, buka mode keluarga, ulangi demo. Waktu dipercepat: 1 detik demo setara 7 detik di jam aplikasi.
+**Reset demo** ada di strip kuning paling atas: satu ketukan kembali ke beranda dan menghapus tiket, pilihan, lampiran, survei, dan data tersimpan.
+
+**Kontrol demo** (panel kiri di laptop, atau tombol "Kontrol demo" di HP): kecepatan 1x (waktu nyata), 10x, 30x, lewati tahap, buka mode keluarga, ulangi demo. Di 1x, linimasa sama persis dengan ETA; 10x dan 30x hanya memadatkan waktu.
 
 ### Teknis
 
