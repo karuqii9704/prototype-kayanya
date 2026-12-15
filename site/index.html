@@ -223,13 +223,30 @@
             <div class="status-badge" id="statusBadge">Diterima</div>
           </div>
           <button type="button" class="skip-wait" id="skipWaitBtn" data-action="skip-wait" data-reporter-only>⏭ Lewati, derek sudah tiba <small>(demo)</small></button>
+          <div class="fare-card" id="fareCard" hidden data-reporter-only>
+            <div class="fare-head"><b id="fareTitle">Mau diderek ke mana?</b><span class="opt">tarif ilustrasi</span></div>
+            <div class="fare-opts" id="fareOpts">
+              <button type="button" class="fare-opt" data-dest="gerbang"><span class="fo-main"><b>Gerbang tol terdekat</b><small>Sesuai layanan Travoy saat ini</small></span><span class="fo-price free">Gratis</span></button>
+              <button type="button" class="fare-opt" data-dest="bengkel"><span class="fo-main"><b>Bengkel mitra terdekat</b><small>± 8 km dari lokasimu</small></span><span class="fo-price">Est. Rp350–450 rb</span></button>
+              <button type="button" class="fare-opt" data-dest="rumah"><span class="fo-main"><b>Rumah, Tangerang</b><small>± 15 km dari lokasimu</small></span><span class="fo-price">Est. Rp600–750 rb</span></button>
+            </div>
+            <p class="fineprint">Derek sampai gerbang tol terdekat gratis. Tarif lain hanya ilustrasi untuk prototype dan dikonfirmasi petugas saat tiba.</p>
+          </div>
+          <div class="fare-confirm" id="fareConfirm" hidden data-reporter-only>
+            <b>Konfirmasi tarif dari petugas</b>
+            <div class="fare-final"><span id="fareDest">Gerbang tol terdekat</span><strong id="fareAmount">Gratis</strong></div>
+            <p id="fareNote">Petugas sudah memeriksa kendaraanmu. Derek dimulai setelah kamu setuju.</p>
+            <button type="button" class="btn-primary" data-action="fare-ok">Setujui dan mulai derek</button>
+            <button type="button" class="btn-ghost wide" data-action="fare-change">Ganti tujuan</button>
+          </div>
 
           <ol class="steps" id="steps">
             <li data-step="0"><span class="dot"></span><div><b>Diterima</b><small>Tiket dibuat, petugas ditunjuk</small></div><time></time></li>
             <li data-step="1"><span class="dot"></span><div><b>Petugas berangkat</b><small>Derek meninggalkan pos</small></div><time></time></li>
             <li data-step="2"><span class="dot"></span><div><b>Dalam perjalanan</b><small>Posisi derek tampil di peta</small></div><time></time></li>
             <li data-step="3"><span class="dot"></span><div><b>Tiba di lokasi</b><small>Petugas menangani kendaraanmu</small></div><time></time></li>
-            <li data-step="4"><span class="dot"></span><div><b>Selesai</b><small>Bantuan tuntas</small></div><time></time></li>
+            <li data-step="4"><span class="dot"></span><div><b>Diderek ke tujuan</b><small>Rute derek tampil di peta</small></div><time></time></li>
+            <li data-step="5"><span class="dot"></span><div><b>Selesai</b><small>Sampai di tujuan, bantuan tuntas</small></div><time></time></li>
           </ol>
 
           <div class="pic" id="picCard">

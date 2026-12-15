@@ -20,11 +20,14 @@ Kumpulan prototype. Yang pertama: **Travoy Help**.
 3. **Satu tiket, satu PIC.** Laporan langsung dapat nomor tiket dan satu petugas penanggung jawab.
 4. **Status bertahap:** Diterima, Petugas berangkat, Dalam perjalanan, Tiba di lokasi, Selesai.
 5. **Posisi derek live** di peta (Leaflet + OpenStreetMap), ETA dan jarak menghitung mundur. Tombol **Lewati, derek sudah tiba** untuk mempercepat demo.
+   Sambil menunggu, pilih **tujuan derek**: gerbang tol terdekat (gratis, seperti layanan Travoy sekarang), bengkel, atau rumah dengan estimasi tarif (angka ilustrasi). Saat petugas tiba, tarif final muncul dan derek baru jalan setelah disetujui. Lalu peta berganti ke **rute derek menuju tujuan** dengan ETA sendiri.
 6. **Notifikasi** muncul sebagai banner di dalam halaman setiap status berubah, plus daftar notifikasi.
 7. **Bagikan ke keluarga** lewat tautan (Web Share API, WhatsApp, atau salin). Tautan membuka mode keluarga yang hanya menampilkan status.
 8. **Terintegrasi dengan call center:** panggilan simulasi, operator sudah melihat tiket dan lokasi. Ada tombol **Telepon ulang** kalau panggilan tidak masuk dan **Laporan selesai** yang langsung membuka pemantauan bantuan.
 9. **Pesan ke petugas** dengan pesan cepat, dan **panduan aman** saat menunggu.
 10. **Survei kepuasan** setelah bantuan selesai.
+
+Jam di aplikasi disimulasikan mulai pukul 22.15 (konteks pulang lembur), dan sapaan mengikuti jam itu.
 
 **Kontrol demo** (panel kiri di laptop, atau tombol "Kontrol demo" di HP): kecepatan 1x/3x/10x, lewati tahap, buka mode keluarga, ulangi demo. Waktu dipercepat: 1 detik demo setara 7 detik di jam aplikasi.
 
