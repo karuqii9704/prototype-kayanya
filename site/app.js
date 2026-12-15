@@ -754,7 +754,7 @@
     badge.classList.toggle('arrived', si >= 3);
 
     if (e >= T.assign) { $('#picName').textContent = PIC.name; $('#picUnit').textContent = PIC.unit; }
-    else { $('#picName').textContent = 'Menunjuk petugas...'; $('#picUnit').textContent = 'Mencari unit ' + vw() + ' terdekat'; }
+    else { $('#picName').textContent = 'Menunjuk petugas...'; $('#picUnit').textContent = 'Mencari ' + (isMcs() ? '' : 'unit ') + vw() + ' terdekat'; }
 
     const f = travelFrac(e);
     const total = routeLen();
