@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b3a78" />
+  <meta name="robots" content="noindex" />
+  <title>Travoy Help · Prototype Kelompok 9</title>
+  <meta name="description" content="Prototype konsep Kelompok 9 untuk pelatihan design thinking. Bukan aplikasi resmi." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3a78'/%3E%3Cpath d='M32 12l16 6v12c0 11-7 18-16 22-9-4-16-11-16-22V18z' fill='%23f6b40e'/%3E%3Cpath d='M29 22h6v8h8v6h-8v8h-6v-8h-8v-6h8z' fill='%230b3a78'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="stage">
+
+  <!-- Panel samping (desktop) -->
+  <aside class="side" aria-label="Tentang prototype">
+    <div class="side-badge">Prototype konsep · Kelompok 9</div>
+    <h1>Travoy Help</h1>
+    <p class="side-lead">Konsep fitur bantuan darurat di jalan tol yang membuat pengguna tahu perkembangan bantuan sejak melapor sampai petugas tiba.</p>
+
+    <div class="side-card">
+      <h2>Persona</h2>
+      <p><b>Joko, 38 tahun.</b> Konsultan di Jakarta Selatan, tinggal di Tangerang, pulang pergi setiap hari dan sering pulang malam bersama istrinya. Pernah mogok di tol tanpa tahu kapan bantuan datang.</p>
+    </div>
+
+    <div class="side-card">
+      <h2>Cara mencoba</h2>
+      <ol>
+        <li>Tekan <b>Bantuan Darurat</b> di layar HP.</li>
+        <li>Izinkan lokasi, atau pakai lokasi simulasi.</li>
+        <li>Pantau status, posisi derek, dan notifikasi.</li>
+        <li>Bagikan status ke keluarga, lalu isi survei.</li>
+      </ol>
+    </div>
+
+    <div class="side-card demo-panel" data-demo-panel>
+      <h2>Kontrol demo</h2>
+      <div class="demo-row">
+        <span>Kecepatan</span>
+        <div class="seg" role="group" aria-label="Kecepatan demo">
+          <button type="button" data-speed="1">1x</button>
+          <button type="button" data-speed="3">3x</button>
+          <button type="button" data-speed="10">10x</button>
+        </div>
+      </div>
+      <div class="demo-actions">
+        <button type="button" class="btn-ghost" data-action="skip">Lewati tahap</button>
+        <button type="button" class="btn-ghost" data-action="family">Buka mode keluarga</button>
+        <button type="button" class="btn-ghost danger" data-action="reset">Ulangi demo</button>
+      </div>
+      <p class="demo-note">Waktu dipercepat untuk demo. Semua nama, pelat, nomor tiket, dan panggilan adalah rekaan.</p>
+    </div>
+
+    <p class="side-foot">Bukan aplikasi resmi. Dibuat untuk pelatihan Design Thinking for Innovative Leadership.</p>
+  </aside>
+
+  <!-- HP -->
+  <div class="phone">
+    <div class="screen" id="screen">
+
+      <div class="statusbar" aria-hidden="true">
+        <span id="clock">21:47</span>
+        <span class="sb-icons">
+          <svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M2 18h3v3H2zm5-4h3v7H7zm5-4h3v11h-3zm5-5h3v16h-3z"/></svg>
+          <svg viewBox="0 0 24 24" width="22" height="15"><rect x="1" y="6" width="19" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="9" width="11" height="6" rx="1" fill="currentColor"/><rect x="21" y="10" width="2" height="4" rx="1" fill="currentColor"/></svg>
+        </span>
+      </div>
+
+      <div class="proto-strip">
+        <span>Prototype konsep Kelompok 9, bukan aplikasi resmi</span>
+        <button type="button" class="strip-btn" data-open="demo">Kontrol demo</button>
+      </div>
+
+      <div class="toasts" id="toasts" aria-live="polite"></div>
+
+      <!-- ===== BERANDA ===== -->
+      <section class="view" id="view-home" data-view="home">
+        <header class="app-head">
+          <div class="brand">
+            <svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><path d="M32 6l20 8v15c0 14-9 23-20 28-11-5-20-14-20-28V14z" fill="#f6b40e"/><path d="M28.5 20h7v9.5H45v7h-9.5V46h-7v-9.5H19v-7h9.5z" fill="#0b3a78"/></svg>
+            <div><b>Travoy Help</b><small>Bantuan di jalan tol</small></div>
+          </div>
+          <button type="button" class="icon-btn bell" data-open="notifs" aria-label="Notifikasi">
+            <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>
+            <span class="badge" data-badge hidden>0</span>
+          </button>
+        </header>
+
+        <div class="home-body">
+          <p class="hello">Selamat malam, <b>Pak Joko</b></p>
+
+          <div class="trip-card">
+            <div class="trip-top">
+              <span class="pill">Perjalanan aktif</span>
+              <span class="muted small">Toyota Avanza putih · B 1438 KJT</span>
+            </div>
+            <div class="trip-route">
+              <div><small>Dari</small><b>Jakarta Selatan</b></div>
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 11h11.17l-4.58-4.59L13 5l7 7-7 7-1.41-1.41L16.17 13H5z"/></svg>
+              <div><small>Ke</small><b>Tangerang</b></div>
+            </div>
+          </div>
+
+          <button type="button" class="sos" data-go="report">
+            <span class="sos-ring"></span>
+            <span class="sos-icon">
+              <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path fill="currentColor" d="M1 21h22L12 2zm12-3h-2v-2h2zm0-4h-2v-4h2z"/></svg>
+            </span>
+            <span class="sos-text"><b>Bantuan Darurat</b><small>Mogok, ban bocor, kecelakaan, atau kehabisan BBM</small></span>
+          </button>
+
+          <div class="tiles">
+            <button type="button" class="tile" data-soon><span>🚦</span>Info lalu lintas</button>
+            <button type="button" class="tile" data-soon><span>⛽</span>Rest area</button>
+            <button type="button" class="tile" data-open="callcenter"><span>☎️</span>Call center</button>
+            <button type="button" class="tile" data-soon><span>🧾</span>Riwayat bantuan</button>
+          </div>
+
+          <div class="info-card">
+            <b>Kenapa Travoy Help?</b>
+            <p>Satu tombol untuk melapor. Lokasi terkirim otomatis, laporan punya satu nomor tiket dan satu petugas penanggung jawab, dan kamu bisa memantau posisi derek secara langsung.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== FORM LAPOR ===== -->
+      <section class="view" id="view-report" data-view="report" hidden>
+        <header class="app-head plain">
+          <button type="button" class="icon-btn" data-go="home" aria-label="Kembali">
+            <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z"/></svg>
+          </button>
+          <b>Minta bantuan</b>
+          <span class="spacer"></span>
+        </header>
+
+        <div class="report-body">
+          <div class="loc-card" id="locCard">
+            <div class="loc-icon">📍</div>
+            <div class="loc-text">
+              <b id="locTitle">Mencari lokasimu...</b>
+              <small id="locSub">Meminta izin lokasi dari HP</small>
+            </div>
+          </div>
+          <div class="loc-actions">
+            <button type="button" class="link-btn" data-action="retry-gps">Coba GPS lagi</button>
+            <button type="button" class="link-btn" data-action="use-sim">Pakai lokasi simulasi</button>
+          </div>
+
+          <h3>Apa yang terjadi?</h3>
+          <div class="chips" id="issueChips" role="radiogroup" aria-label="Jenis masalah">
+            <button type="button" class="chip" data-issue="Mogok / mesin mati">🔧 Mogok / mesin mati</button>
+            <button type="button" class="chip" data-issue="Ban bocor">🛞 Ban bocor</button>
+            <button type="button" class="chip" data-issue="Kehabisan BBM">⛽ Kehabisan BBM</button>
+            <button type="button" class="chip" data-issue="Kecelakaan">💥 Kecelakaan</button>
+            <button type="button" class="chip" data-issue="Lainnya">❔ Lainnya</button>
+          </div>
+          <p class="warn" id="crashNote" hidden>Kalau ada yang terluka, petugas ambulans ikut diberangkatkan bersama derek (simulasi).</p>
+
+          <h3>Posisi kendaraan</h3>
+          <div class="chips" id="laneChips" role="radiogroup" aria-label="Posisi kendaraan">
+            <button type="button" class="chip" data-lane="Bahu jalan">Bahu jalan</button>
+            <button type="button" class="chip" data-lane="Lajur kiri">Lajur kiri</button>
+            <button type="button" class="chip" data-lane="Lajur tengah/kanan">Lajur tengah/kanan</button>
+          </div>
+
+          <h3>Jumlah orang di kendaraan</h3>
+          <div class="stepper">
+            <button type="button" data-step="-1" aria-label="Kurangi">−</button>
+            <output id="paxOut">2</output>
+            <button type="button" data-step="1" aria-label="Tambah">+</button>
+            <span class="muted small">termasuk pengemudi</span>
+          </div>
+
+          <label class="check"><input type="checkbox" id="vulnerable" /> Ada anak kecil, lansia, atau ibu hamil</label>
+
+          <p class="fineprint">Laporan ini otomatis tercatat juga di call center, jadi kalau kamu menelepon, petugas sudah melihat lokasi dan tiketmu.</p>
+        </div>
+
+        <div class="sticky-cta">
+          <button type="button" class="btn-primary" id="sendBtn" disabled>Kirim permintaan bantuan</button>
+          <button type="button" class="btn-text" data-open="callcenter">Lebih nyaman menelepon? Hubungi call center</button>
+        </div>
+      </section>
+
+      <!-- ===== PANTAU ===== -->
+      <section class="view" id="view-track" data-view="track" hidden>
+        <div class="map-wrap">
+          <div id="map" aria-label="Peta posisi derek dan lokasimu"></div>
+          <div class="map-top">
+            <button type="button" class="icon-btn round" data-action="track-back" aria-label="Ke beranda">
+              <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z"/></svg>
+            </button>
+            <div class="ticket-pill">Tiket <b id="ticketNo">TH-000000-0000</b></div>
+            <button type="button" class="icon-btn round bell" data-open="notifs" aria-label="Notifikasi">
+              <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>
+              <span class="badge" data-badge hidden>0</span>
+            </button>
+          </div>
+          <div class="family-banner" id="familyBanner" hidden>Kamu memantau bantuan untuk <b>Joko</b> (mode keluarga)</div>
+          <button type="button" class="recenter" data-action="recenter" aria-label="Pusatkan peta">◎</button>
+        </div>
+
+        <div class="sheet" id="trackSheet">
+          <div class="grab"></div>
+
+          <div class="eta-row">
+            <div>
+              <small id="etaLabel">Perkiraan tiba</small>
+              <div class="eta"><span id="etaVal">--</span><span id="etaUnit"> menit</span></div>
+              <small class="muted" id="distVal">Menghitung jarak...</small>
+            </div>
+            <div class="status-badge" id="statusBadge">Diterima</div>
+          </div>
+
+          <ol class="steps" id="steps">
+            <li data-step="0"><span class="dot"></span><div><b>Diterima</b><small>Tiket dibuat, petugas ditunjuk</small></div><time></time></li>
+            <li data-step="1"><span class="dot"></span><div><b>Petugas berangkat</b><small>Derek meninggalkan pos</small></div><time></time></li>
+            <li data-step="2"><span class="dot"></span><div><b>Dalam perjalanan</b><small>Posisi derek tampil di peta</small></div><time></time></li>
+            <li data-step="3"><span class="dot"></span><div><b>Tiba di lokasi</b><small>Petugas menangani kendaraanmu</small></div><time></time></li>
+            <li data-step="4"><span class="dot"></span><div><b>Selesai</b><small>Bantuan tuntas</small></div><time></time></li>
+          </ol>
+
+          <div class="pic" id="picCard">
+            <div class="avatar" aria-hidden="true">
+              <svg viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="24" fill="#dbe5f5"/><circle cx="24" cy="19" r="8" fill="#8aa3c8"/><path d="M9 40c2-8 8-12 15-12s13 4 15 12" fill="#8aa3c8"/></svg>
+            </div>
+            <div class="pic-info">
+              <small>Petugas penanggung jawab (PIC)</small>
+              <b id="picName">Menunjuk petugas...</b>
+              <span class="muted small" id="picUnit">Unit derek</span>
+            </div>
+            <div class="pic-actions" data-reporter-only>
+              <button type="button" class="round-btn" data-open="chat" aria-label="Kirim pesan ke petugas">💬</button>
+              <button type="button" class="round-btn" data-open="officercall" aria-label="Telepon petugas">📞</button>
+            </div>
+          </div>
+
+          <div class="action-grid" data-reporter-only>
+            <button type="button" class="act" data-action="share"><span>📤</span>Bagikan ke keluarga</button>
+            <button type="button" class="act" data-open="callcenter"><span>☎️</span>Call center</button>
+            <button type="button" class="act" data-open="safety"><span>🦺</span>Panduan aman</button>
+          </div>
+
+          <div class="safety-card" data-reporter-only>
+            <b>Sambil menunggu</b>
+            <ul>
+              <li>Nyalakan lampu hazard.</li>
+              <li>Keluar lewat pintu kiri, lalu tunggu di balik pagar pembatas.</li>
+              <li>Jangan berdiri di depan atau di belakang kendaraan.</li>
+            </ul>
+            <button type="button" class="link-btn" data-open="safety">Lihat panduan lengkap</button>
+          </div>
+
+          <div class="cc-note">
+            <span>🔗</span>
+            <p>Tiket ini terhubung dengan call center. Semua petugas melihat data yang sama, jadi kamu tidak perlu mengulang cerita.</p>
+          </div>
+
+          <button type="button" class="btn-primary" id="surveyBtn" data-go="survey" hidden data-reporter-only>Beri penilaian layanan</button>
+          <button type="button" class="btn-ghost wide" id="cancelBtn" data-action="cancel" data-reporter-only>Batalkan permintaan</button>
+        </div>
+      </section>
+
+      <!-- ===== SURVEI ===== -->
+      <section class="view" id="view-survey" data-view="survey" hidden>
+        <header class="app-head plain">
+          <span class="spacer"></span><b>Bagaimana bantuannya?</b><span class="spacer"></span>
+        </header>
+        <div class="survey-body">
+          <div class="survey-hero">
+            <div class="check-big">✓</div>
+            <p>Bantuan untuk tiket <b data-ticket></b> sudah selesai.</p>
+            <p class="muted small" id="surveySummary"></p>
+          </div>
+
+          <h3>Nilai layanan secara keseluruhan</h3>
+          <div class="stars" id="stars" role="radiogroup" aria-label="Penilaian bintang">
+            <button type="button" data-star="1" aria-label="1 bintang">★</button>
+            <button type="button" data-star="2" aria-label="2 bintang">★</button>
+            <button type="button" data-star="3" aria-label="3 bintang">★</button>
+            <button type="button" data-star="4" aria-label="4 bintang">★</button>
+            <button type="button" data-star="5" aria-label="5 bintang">★</button>
+          </div>
+          <p class="center muted small" id="starLabel">Ketuk bintang</p>
+
+          <h3>Apa yang paling terasa?</h3>
+          <div class="chips multi" id="likeChips">
+            <button type="button" class="chip">Info status jelas</button>
+            <button type="button" class="chip">Perkiraan tiba tepat</button>
+            <button type="button" class="chip">Petugas cepat datang</button>
+            <button type="button" class="chip">Petugas ramah</button>
+            <button type="button" class="chip">Merasa lebih tenang</button>
+            <button type="button" class="chip">Masih bingung</button>
+          </div>
+
+          <h3>Saran untuk kami (opsional)</h3>
+          <textarea id="feedback" rows="3" placeholder="Tulis pengalamanmu di sini"></textarea>
+        </div>
+        <div class="sticky-cta">
+          <button type="button" class="btn-primary" id="submitSurvey" disabled>Kirim penilaian</button>
+          <button type="button" class="btn-text" data-action="skip-survey">Nanti saja</button>
+        </div>
+      </section>
+
+      <!-- ===== TERIMA KASIH ===== -->
+      <section class="view" id="view-done" data-view="done" hidden>
+        <div class="done-body">
+          <div class="check-big big">✓</div>
+          <h2>Terima kasih, Pak Joko</h2>
+          <p>Penilaianmu membantu kami memperbaiki layanan bantuan di jalan tol.</p>
+          <div class="done-card" id="doneCard"></div>
+          <button type="button" class="btn-primary" data-action="reset">Kembali ke beranda</button>
+        </div>
+      </section>
+
+      <!-- ===== OVERLAY ===== -->
+      <div class="overlay" id="overlay" hidden></div>
+
+      <div class="modal" id="modal-notifs" hidden role="dialog" aria-label="Notifikasi">
+        <div class="modal-head"><b>Notifikasi</b><button type="button" class="icon-btn" data-close aria-label="Tutup">✕</button></div>
+        <ul class="notif-list" id="notifList"><li class="empty">Belum ada notifikasi.</li></ul>
+      </div>
+
+      <div class="modal" id="modal-safety" hidden role="dialog" aria-label="Panduan aman">
+        <div class="modal-head"><b>Panduan aman saat menunggu</b><button type="button" class="icon-btn" data-close aria-label="Tutup">✕</button></div>
+        <ol class="safety-list">
+          <li><b>Nyalakan lampu hazard</b> agar kendaraan terlihat dari jauh, terutama malam hari.</li>
+          <li><b>Keluar lewat pintu kiri</b> (sisi bahu jalan), jangan lewat sisi lajur.</li>
+          <li><b>Tunggu di balik pagar pembatas</b> (guardrail), jauh dari arus kendaraan.</li>
+          <li><b>Pasang segitiga pengaman</b> di belakang kendaraan hanya kalau situasinya aman.</li>
+          <li><b>Jangan memperbaiki kendaraan sendiri</b> di lajur jalan.</li>
+          <li><b>Jaga HP tetap aktif</b> supaya petugas bisa menghubungimu.</li>
+        </ol>
+        <p class="fineprint">Konten panduan ini contoh untuk prototype.</p>
+      </div>
+
+      <div class="modal" id="modal-callcenter" hidden role="dialog" aria-label="Call center">
+        <div class="call">
+          <div class="call-avatar">☎️</div>
+          <b>Call Center Jalan Tol</b>
+          <small class="muted">Nomor disamarkan · simulasi</small>
+          <p class="call-state" id="callState">Menghubungkan...</p>
+          <div class="call-info" id="callInfo"></div>
+          <button type="button" class="hangup" data-close aria-label="Akhiri panggilan">✆</button>
+          <small class="muted">Panggilan ini simulasi, tidak ada telepon sungguhan.</small>
+        </div>
+      </div>
+
+      <div class="modal" id="modal-officercall" hidden role="dialog" aria-label="Telepon petugas">
+        <div class="call">
+          <div class="call-avatar">👷</div>
+          <b data-pic-name>Petugas</b>
+          <small class="muted">Panggilan simulasi</small>
+          <p class="call-state" id="officerCallState">Memanggil...</p>
+          <button type="button" class="hangup" data-close aria-label="Akhiri panggilan">✆</button>
+        </div>
+      </div>
+
+      <div class="modal tall" id="modal-chat" hidden role="dialog" aria-label="Pesan ke petugas">
+        <div class="modal-head"><b>Pesan ke <span data-pic-name>petugas</span></b><button type="button" class="icon-btn" data-close aria-label="Tutup">✕</button></div>
+        <div class="chat" id="chatLog"></div>
+        <div class="quick" id="quickReplies">
+          <button type="button" class="chip">Saya sudah di balik pagar pembatas</button>
+          <button type="button" class="chip">Ada balita di mobil</button>
+          <button type="button" class="chip">Mobil saya Avanza putih</button>
+          <button type="button" class="chip">Masih berapa lama, Pak?</button>
+        </div>
+      </div>
+
+      <div class="modal" id="modal-share" hidden role="dialog" aria-label="Bagikan status">
+        <div class="modal-head"><b>Bagikan status ke keluarga</b><button type="button" class="icon-btn" data-close aria-label="Tutup">✕</button></div>
+        <p class="small">Keluarga bisa memantau status dan posisi derek lewat tautan ini tanpa memasang aplikasi.</p>
+        <div class="share-box"><input id="shareLink" readonly aria-label="Tautan status" /><button type="button" class="btn-small" data-action="copy">Salin</button></div>
+        <div class="share-row">
+          <button type="button" class="act" data-action="share-wa"><span>💬</span>WhatsApp</button>
+          <button type="button" class="act" data-action="share-native"><span>📤</span>Lainnya</button>
+          <button type="button" class="act" data-action="family"><span>👀</span>Lihat tampilan</button>
+        </div>
+      </div>
+
+      <div class="modal" id="modal-demo" hidden role="dialog" aria-label="Kontrol demo">
+        <div class="modal-head"><b>Kontrol demo</b><button type="button" class="icon-btn" data-close aria-label="Tutup">✕</button></div>
+        <div class="demo-row">
+          <span>Kecepatan</span>
+          <div class="seg" role="group" aria-label="Kecepatan demo">
+            <button type="button" data-speed="1">1x</button>
+            <button type="button" data-speed="3">3x</button>
+            <button type="button" data-speed="10">10x</button>
+          </div>
+        </div>
+        <div class="demo-actions">
+          <button type="button" class="btn-ghost" data-action="skip">Lewati tahap</button>
+          <button type="button" class="btn-ghost" data-action="family">Buka mode keluarga</button>
+          <button type="button" class="btn-ghost danger" data-action="reset">Ulangi demo</button>
+        </div>
+        <p class="demo-note">Waktu dipercepat untuk demo. Semua nama, pelat, nomor tiket, dan panggilan adalah rekaan. Prototype konsep Kelompok 9, bukan aplikasi resmi.</p>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
