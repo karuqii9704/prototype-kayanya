@@ -152,7 +152,7 @@
     const sos = $('.sos');
     if (state.active && !state.done) {
       sos.querySelector('b').textContent = 'Pantau bantuan aktif';
-      sos.querySelector('small').textContent = (isAmb() ? 'Emergency · ' : 'Towing · ') + 'Tiket ' + state.ticket + ' · ' + STEP_LABEL[stepIndex(elapsed())];
+      sos.querySelector('small').textContent = (isAmb() ? 'Emergency · ' : 'Support · ') + 'Tiket ' + state.ticket + ' · ' + STEP_LABEL[stepIndex(elapsed())];
     } else {
       sos.querySelector('b').textContent = 'Bantuan Darurat';
       sos.querySelector('small').textContent = 'Mogok, ban bocor, kecelakaan, atau kehabisan BBM';
@@ -1102,7 +1102,7 @@
       '<div class="doc-head"><div><h2>Laporan Kejadian</h2><small>Travoy Help · prototype konsep Kelompok 9</small></div>' +
       '<div class="doc-no">No. tiket<b>' + esc(state.ticket) + '</b>' + esc(D.day) + '</div></div>';
     html += '<h3>Ringkasan</h3>' + docRows([
-      ['Jenis bantuan', amb ? 'Emergency · ambulans' : 'Towing · derek'],
+      ['Jenis bantuan', amb ? 'Emergency · ambulans' : 'Support · derek'],
       ['Jenis kejadian', state.issue || '-'],
       ['Kanal laporan', state.channel === 'call' ? 'Call center' : 'Aplikasi Travoy Help'],
       ['Waktu tunggu petugas', '± ' + D.wait + ' menit sejak laporan dibuat'],
@@ -1148,7 +1148,7 @@
   function docText() {
     const D = docData();
     const lines = ['LAPORAN KEJADIAN (DOKUMEN SIMULASI, BUKAN DOKUMEN RESMI)', 'Travoy Help · tiket ' + state.ticket + ' · ' + D.day,
-      'Bantuan: ' + (D.amb ? 'Emergency · ambulans' : 'Towing · derek') + ' · ' + (state.issue || '-'),
+      'Bantuan: ' + (D.amb ? 'Emergency · ambulans' : 'Support · derek') + ' · ' + (state.issue || '-'),
       'Lokasi: ' + D.rk.ruas + ', ' + D.rk.km + ' · ' + D.loc.lat.toFixed(5) + ', ' + D.loc.lng.toFixed(5),
       'Kendaraan: ' + VEHICLE.name + ' · ' + VEHICLE.plate + ' (rekaan) · ' + VEHICLE.gol,
       'Petugas: ' + PIC.name + ' · ' + PIC.unit, 'Kronologi:'].concat(D.timeline.map(r => '- ' + r[0] + ' ' + r[1]));
