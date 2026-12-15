@@ -9,7 +9,7 @@
   <meta name="description" content="Prototype konsep Kelompok 9 untuk pelatihan design thinking. Bukan aplikasi resmi." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3a78'/%3E%3Cpath d='M32 12l16 6v12c0 11-7 18-16 22-9-4-16-11-16-22V18z' fill='%23f6b40e'/%3E%3Cpath d='M29 22h6v8h8v6h-8v8h-6v-8h-8v-6h8z' fill='%230b3a78'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=9" />
+  <link rel="stylesheet" href="style.css?v=11" />
 </head>
 <body>
 <div class="stage">
@@ -175,6 +175,15 @@
           </div>
 
           <div class="amb-banner" id="ambBanner" hidden>🚑 <b>Emergency</b>: ambulans dan petugas medis akan dikirim.</div>
+          <div class="amb-send-box" id="ambSendBox" hidden>
+            <button type="button" class="amb-send" id="ambSendBtn" disabled>
+              <span class="amb-send-ic">🚑</span>
+              <b>Kirim permintaan ambulans</b>
+              <small>Lokasimu terkirim otomatis. Info lain bisa diisi setelah ini.</small>
+            </button>
+            <p class="fineprint tight">Laporan ini otomatis tercatat juga di call center, jadi kalau kamu menelepon, petugas sudah melihat lokasi dan tiketmu.</p>
+          </div>
+          <div id="supportHome"><div id="supportInfo">
           <h3>Apa yang terjadi?</h3>
           <div class="chips" id="ambIssueChips" role="radiogroup" aria-label="Jenis kejadian" hidden>
             <button type="button" class="chip" data-issue="Kecelakaan">💥 Kecelakaan</button>
@@ -238,8 +247,9 @@
           </div>
           <div class="thumbs" id="thumbs"></div>
           <p class="fineprint tight">Maksimal 3 lampiran, video maksimal 30 detik. Di prototype ini file hanya tampil di HP-mu dan tidak diunggah ke mana pun.</p>
+          </div></div>
 
-          <p class="fineprint">Laporan ini otomatis tercatat juga di call center, jadi kalau kamu menelepon, petugas sudah melihat lokasi dan tiketmu.</p>
+          <p class="fineprint" id="ccNote">Laporan ini otomatis tercatat juga di call center, jadi kalau kamu menelepon, petugas sudah melihat lokasi dan tiketmu.</p>
         </div>
 
         <div class="sticky-cta">
@@ -303,6 +313,11 @@
             <div class="amb-row"><span>Rumah sakit tujuan</span><b id="ambRs">RS Mitra Sehat (ilustrasi)</b></div>
             <div class="tow2" id="tow2Box" hidden><span class="tow2-ic">🚚</span><div><b>Derek pendamping</b><small id="tow2Status">Menunjuk unit derek...</small></div></div>
           </div>
+          <div class="amb-info" id="ambInfoCard" hidden data-reporter-only>
+            <div class="amb-info-head"><b>Lengkapi info pendukung</b><span class="opt">opsional</span></div>
+            <p class="fineprint tight">Ambulans sudah dikirim. Info ini membantu tim medis bersiap dan langsung masuk ke tiket <span data-ticket></span>.</p>
+            <div id="ambInfoSlot"></div>
+          </div>
           <ol class="steps" id="steps">
             <li data-step="0"><span class="dot"></span><div><b>Diterima</b><small>Tiket dibuat, petugas ditunjuk</small></div><time></time></li>
             <li data-step="1"><span class="dot"></span><div><b>Petugas berangkat</b><small>Derek meninggalkan pos</small></div><time></time></li>
@@ -355,6 +370,7 @@
           </div>
 
           <button type="button" class="btn-primary" id="surveyBtn" data-go="survey" hidden data-reporter-only>Beri penilaian layanan</button>
+          <button type="button" class="btn-ghost wide doc-btn" id="laporanBtn" data-go="laporan" hidden data-reporter-only>📄 Laporan kejadian untuk klaim asuransi</button>
           <button type="button" class="btn-ghost wide" id="cancelBtn" data-action="cancel" data-reporter-only>Batalkan permintaan</button>
         </div>
       </section>
@@ -396,6 +412,7 @@
         </div>
         <div class="sticky-cta">
           <button type="button" class="btn-primary" id="submitSurvey" disabled>Kirim penilaian</button>
+          <button type="button" class="btn-text" data-go="laporan">📄 Lihat laporan kejadian (klaim asuransi)</button>
           <button type="button" class="btn-text" data-action="skip-survey">Nanti saja</button>
         </div>
       </section>
@@ -407,7 +424,26 @@
           <h2>Terima kasih, Pak Joko</h2>
           <p>Penilaianmu membantu kami memperbaiki layanan bantuan di jalan tol.</p>
           <div class="done-card" id="doneCard"></div>
+          <button type="button" class="btn-ghost wide doc-btn" data-go="laporan">📄 Laporan kejadian untuk klaim asuransi</button>
           <button type="button" class="btn-primary" data-action="reset">Kembali ke beranda</button>
+        </div>
+      </section>
+
+      <!-- ===== LAPORAN KEJADIAN ===== -->
+      <section class="view" id="view-laporan" data-view="laporan" hidden>
+        <header class="app-head plain">
+          <button type="button" class="icon-btn" data-action="laporan-back" aria-label="Kembali">
+            <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z"/></svg>
+          </button>
+          <b>Laporan kejadian</b>
+          <span class="spacer"></span>
+        </header>
+        <div class="laporan-body">
+          <article class="doc" id="docPrint"></article>
+        </div>
+        <div class="sticky-cta doc-actions">
+          <button type="button" class="btn-primary" data-action="doc-pdf">⬇ Unduh PDF</button>
+          <button type="button" class="btn-ghost wide" data-action="doc-share">📤 Bagikan</button>
         </div>
       </section>
 
@@ -503,6 +539,6 @@
 </div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

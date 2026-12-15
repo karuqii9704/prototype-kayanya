@@ -132,7 +132,9 @@
   function nowLabel() { return state.active ? hhmm(simDate(elapsed())) : hhmm(simNow()); }
 
   /* ---------------- Views ---------------- */
+  let laporanBack = 'track';
   function show(view) {
+    if (view === 'laporan' && state.view !== 'laporan') laporanBack = state.view || 'track';
     state.view = view;
     $$('.view').forEach(v => { v.hidden = v.dataset.view !== view; });
     closeModal();
@@ -141,6 +143,7 @@
     if (view === 'choose') { pendingLoc = pendingLoc || null; }
     if (view === 'track') enterTrack();
     if (view === 'survey') renderSurvey();
+    if (view === 'laporan') renderLaporan();
     save();
   }
 
@@ -157,8 +160,49 @@
   }
 
   /* ---------------- Report ---------------- */
+  // Info pendukung: di form derek tampil sebelum kirim; di Emergency baru tampil di layar pemantauan setelah kirim
+  function placeSupport(where) {
+    const box = $('#supportInfo');
+    const target = where === 'track' ? $('#ambInfoSlot') : $('#supportHome');
+    if (box.parentNode !== target) target.appendChild(box);
+  }
+  function paintSupport() {
+    const amb = isAmb();
+    $('#ambBlock').hidden = !amb;
+    $('#ambIssueChips').hidden = !amb;
+    $('#issueChips').hidden = amb;
+    $$('[data-issue]').forEach(c => c.classList.toggle('on', c.dataset.issue === state.issue));
+    $$('[data-tri]').forEach(c => c.classList.toggle('on', state.tri && state.tri[c.dataset.tri] === c.dataset.val));
+    $('#needTow').checked = !!state.needTow;
+    $$('#laneChips .chip').forEach(c => c.classList.toggle('on', c.dataset.lane === state.lane));
+    $('#paxOut').textContent = state.pax;
+    $('#vulnerable').checked = state.vulnerable;
+    $('#crashNote').hidden = amb || state.issue !== 'Kecelakaan';
+    renderThumbs();
+  }
+  let infoTimer = null;
+  function infoUpdated() {
+    if (!(state.active && !state.done && isAmb())) return;
+    state.attachCount = attachments.length;
+    save();
+    renderAttachRow();
+    renderAmbCard(elapsed());
+    clearTimeout(infoTimer);
+    infoTimer = setTimeout(() => plainToast('✅', 'Info terkirim ke tim medis', PIC.name + ' menerima pembaruan untuk tiket ' + state.ticket + '.'), 1500);
+  }
+  function syncAmbInfo() {
+    const show = !VIEWER && isAmb() && state.active && !state.done;
+    $('#ambInfoCard').hidden = !show;
+    if (show) { placeSupport('track'); paintSupport(); }
+  }
+
   function enterReport() {
     const amb = isAmb();
+    placeSupport('report');
+    $('#view-report').classList.toggle('report-amb', amb);
+    $('#ambSendBox').hidden = !amb;
+    $('#supportInfo').hidden = amb;
+    $('#ccNote').hidden = amb;
     $('#reportTitle').textContent = amb ? 'Emergency' : 'Minta derek';
     $('#ambBanner').hidden = !amb;
     $('#ambBlock').hidden = !amb;
@@ -213,7 +257,10 @@
     }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
   }
 
-  function updateSendBtn() { $('#sendBtn').disabled = !(state.issue && pendingLoc); }
+  function updateSendBtn() {
+    $('#sendBtn').disabled = !(state.issue && pendingLoc);
+    $('#ambSendBtn').disabled = !pendingLoc;
+  }
 
   function makeTicket() {
     const d = simNow();
@@ -227,7 +274,7 @@
       startWall: Date.now(), elapsedBase: 0, segStart: Date.now(), fired: [], chat: [], notifs: [], unread: 0,
       rating: 0, likes: [], feedback: '', channel: channel || 'app', attachCount: attachments.length,
       dest: null, fareOk: isAmb(), clockOffset: HOME_OFFSET, towRoute: null, towFor: null, routeM: null, towM: null,
-      needTow: isAmb() && !!state.needTow
+      needTow: isAmb() && !!state.needTow, tow2At: 0, fareAt: null
     });
     clearTowLayers();
     pendingLoc = null;
@@ -235,13 +282,18 @@
   }
 
   function sendReport() {
-    const btn = $('#sendBtn');
+    const amb = isAmb();
+    const btn = amb ? $('#ambSendBtn') : $('#sendBtn');
     if (btn.disabled) return;
-    btn.disabled = true; btn.classList.add('loading'); btn.textContent = 'Mengirim laporan...';
+    if (amb && !state.issue) state.issue = 'Kecelakaan';
+    btn.disabled = true; btn.classList.add('loading');
+    const label = amb ? btn.querySelector('b') : btn;
+    const orig = label.textContent;
+    label.textContent = amb ? 'Mengirim...' : 'Mengirim laporan...';
     setTimeout(() => {
-      btn.classList.remove('loading'); btn.textContent = isAmb() ? 'Kirim permintaan ambulans' : 'Kirim permintaan bantuan';
+      btn.classList.remove('loading'); label.textContent = orig;
       createTicket('app');
-    }, 1200);
+    }, amb ? 700 : 1200);
   }
 
   /* ---------------- Lampiran foto/video (hanya di HP, tidak diunggah) ---------------- */
@@ -276,6 +328,7 @@
       attachments.push({ url, type, name: f.name || type });
     }
     renderThumbs();
+    infoUpdated();
   }
   function thumbHtml(a, i, removable) {
     const media = a.type === 'video'
@@ -564,6 +617,7 @@
   async function enterTrack() {
     $('#ticketNo').textContent = state.ticket;
     $$('[data-ticket]').forEach(el => { el.textContent = state.ticket; });
+    syncAmbInfo();
     renderAttachRow();
     initMap();
     snapSheet(sheetPos === 'full' ? 'half' : sheetPos, false);
@@ -616,6 +670,7 @@
     $('#safetyShort').innerHTML = (isAmb() ? SAFETY_AMB_SHORT : SAFETY_DEREK_SHORT).map(x => '<li>' + x + '</li>').join('');
     $('#safetyLong').innerHTML = (isAmb() ? SAFETY_AMB_LONG : SAFETY_DEREK_LONG).map(x => '<li>' + x + '</li>').join('');
     $('#ambCard').hidden = !isAmb();
+    syncAmbInfo();
     $('#map').setAttribute('aria-label', isAmb() ? 'Peta posisi ambulans dan lokasimu' : 'Peta posisi derek dan lokasimu');
   }
   function triText() {
@@ -626,10 +681,12 @@
     if (t.darah) parts.push('perdarahan berat: ' + t.darah.toLowerCase());
     return parts.length ? parts.join(' · ') : 'Belum diisi, petugas menilai di lokasi';
   }
-  function tow2Start() { return 165; } // derek bersiap ± 2,5 menit lalu berangkat
+  function tow2Start() { return (state.tow2At || 0) + 165; } // derek bersiap ± 2,5 menit sejak diminta, lalu berangkat
   function tow2Arrive() { return tow2Start() + Math.round(approachMeters() / ms(VKMH.derek)); }
   function renderAmbCard(e) {
     if (!isAmb()) return;
+    const infoOn = !VIEWER && state.active && !state.done;
+    if ($('#ambInfoCard').hidden === infoOn) $('#ambInfoCard').hidden = !infoOn;
     $('#ambTri').textContent = triText();
     $('#ambRs').textContent = DEST.rs.label;
     const box = $('#tow2Box');
@@ -686,6 +743,7 @@
 
     if (!VIEWER) {
       $('#surveyBtn').hidden = si < 5;
+      $('#laporanBtn').hidden = si < 5;
       $('#cancelBtn').hidden = si >= 3;
       const sw = $('#skipWaitBtn');
       sw.hidden = !(si < 3 || si === 4 || (si === 3 && state.fareOk));
@@ -773,7 +831,7 @@
       { id: 'assign', at: T.assign, icon: '🧑‍⚕️', title: 'Tim medis ditunjuk', body: () => PIC.name + ' (' + PIC.unit.split(' · ')[0] + ') menangani laporan ' + who + '.' },
       ...(triAny ? [{ id: 'triage', at: T.assign + 1, icon: '🩺', title: 'Triase sudah dibaca', body: () => 'Tim menyiapkan peralatan sesuai info: ' + triText() + '.' }] : []),
       ...(state.attachCount > 0 ? [{ id: 'media', at: T.assign + 2, icon: '📷', title: 'Foto/video sudah dilihat', body: () => PIC.name + ' sudah melihat ' + state.attachCount + ' lampiran kondisi lapangan.' }] : []),
-      ...(state.needTow ? [{ id: 'tow2', at: T.assign + 3, icon: '🚚', title: 'Derek juga ditugaskan', body: () => 'Derek menyusul setelah ambulans dan membawa kendaraan ke gerbang tol terdekat, gratis.' }] : []),
+      ...(state.needTow ? [{ id: 'tow2', at: Math.max(T.assign + 3, (state.tow2At || 0) + 1), icon: '🚚', title: 'Derek juga ditugaskan', body: () => 'Derek menyusul setelah ambulans dan membawa kendaraan ke gerbang tol terdekat, gratis.' }] : []),
       { id: 'depart', at: T.depart, icon: '🚑', title: 'Ambulans berangkat', body: () => 'Ambulans berangkat dari pos layanan, ' + fmtKm(routeLen()) + ' dari lokasi ' + who + '.' },
       { id: 'msg', at: T.depart + 3, icon: '💬', title: 'Pesan dari ' + PIC.name, body: () => greet() + ', Pak Joko. Ambulans menuju lokasi. Tetap di balik pagar pembatas, dan jangan pindahkan korban kecuali ada bahaya.', chat: true },
       { id: 'travel', at: T.travelStart, icon: '📍', title: 'Dalam perjalanan', body: () => 'Posisi ambulans tampil langsung di peta. Perkiraan tiba ' + etaMin(T.travelStart) + ' menit.' },
@@ -1011,6 +1069,105 @@
     window.open(shareUrl(), '_blank', 'noopener');
   }
 
+  /* ---------------- Laporan kejadian (untuk klaim asuransi, simulasi) ---------------- */
+  const VEHICLE = { name: 'Toyota Avanza putih', plate: 'B 1438 KJT', gol: 'Golongan I', driver: 'Joko (rekaan)' };
+  const TOW2_UNIT = 'Derek JT-11 · B 9532 TRH';
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  function ruasKm(loc) {
+    const inJT = loc && loc.lat > -6.26 && loc.lat < -6.14 && loc.lng > 106.58 && loc.lng < 106.80;
+    const km = Math.max(0, (106.792 - (loc ? loc.lng : SIM_LOC.lng)) * 111 * 1.05);
+    const kmTxt = 'KM ' + Math.floor(km) + '+' + String(Math.round((km % 1) * 10) * 100).padStart(3, '0');
+    return { ruas: inJT ? 'Tol Jakarta-Tangerang, arah Tangerang' : 'Ruas tol terdekat dari titik GPS', km: kmTxt + ' (perkiraan, simulasi)' };
+  }
+  function docRows(rows) { return '<table>' + rows.filter(Boolean).map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('') + '</table>'; }
+  function docData() {
+    const amb = isAmb(), loc = state.loc || SIM_LOC, rk = ruasKm(loc), labels = amb ? STEPS_AMB : STEPS_DEREK;
+    const day = simDate(0).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const times = stepAt();
+    const e = state.active ? elapsed() : 0;
+    const timeline = labels.map((l, k) => [times[k] <= e + 0.5 ? hhmm(simDate(times[k])) : 'belum', l[0] + ' · ' + l[1]]);
+    if (!amb && state.fareAt != null) timeline.splice(4, 0, [hhmm(simDate(state.fareAt)), 'Tarif derek disetujui pelapor di aplikasi']);
+    const destKey = amb ? 'rs' : (state.dest || 'gerbang');
+    const f = amb ? null : fareInfo(destKey);
+    return { amb, loc, rk, day, timeline, destKey, f, wait: Math.round(T.travelEnd / 60) };
+  }
+  function renderLaporan() {
+    const box = $('#docPrint');
+    if (!state.ticket) { box.innerHTML = '<p>Belum ada tiket bantuan.</p>'; return; }
+    const D = docData(), amb = D.amb;
+    const src = D.loc.source === 'gps' ? 'GPS HP' + (D.loc.acc ? ' (akurasi ±' + D.loc.acc + ' m)' : '') : 'Lokasi simulasi prototype';
+    let html = '<div class="doc-wm">SIMULASI</div>' +
+      '<div class="doc-sim">Dokumen simulasi, bukan dokumen resmi</div>' +
+      '<div class="doc-head"><div><h2>Laporan Kejadian</h2><small>Travoy Help · prototype konsep Kelompok 9</small></div>' +
+      '<div class="doc-no">No. tiket<b>' + esc(state.ticket) + '</b>' + esc(D.day) + '</div></div>';
+    html += '<h3>Ringkasan</h3>' + docRows([
+      ['Jenis bantuan', amb ? 'Emergency · ambulans' : 'Towing · derek'],
+      ['Jenis kejadian', state.issue || '-'],
+      ['Kanal laporan', state.channel === 'call' ? 'Call center' : 'Aplikasi Travoy Help'],
+      ['Waktu tunggu petugas', '± ' + D.wait + ' menit sejak laporan dibuat'],
+      ['Status', state.done ? 'Selesai' : 'Masih berjalan']
+    ]);
+    html += '<h3>Lokasi kejadian</h3>' + docRows([
+      ['Ruas', D.rk.ruas], ['Kilometer', D.rk.km],
+      ['Koordinat', D.loc.lat.toFixed(5) + ', ' + D.loc.lng.toFixed(5)], ['Sumber lokasi', src],
+      ['Posisi kendaraan', state.lane || '-'], ['Jumlah orang', state.pax + ' orang, termasuk pengemudi'],
+      ['Anak kecil, lansia, atau ibu hamil', state.vulnerable ? 'Ada' : 'Tidak ada']
+    ]);
+    html += '<h3>Kendaraan pelapor</h3>' + docRows([
+      ['Kendaraan', VEHICLE.name], ['Pelat nomor', VEHICLE.plate + ' (rekaan)'], ['Golongan', VEHICLE.gol], ['Pengemudi', VEHICLE.driver]
+    ]);
+    html += '<h3>Petugas</h3>' + docRows([
+      ['Penanggung jawab (PIC)', PIC.name], ['Unit dan pelat', PIC.unit],
+      amb && state.needTow ? ['Derek pendamping', 'Pak Dedi · ' + TOW2_UNIT] : null
+    ]);
+    html += '<h3>Kronologi</h3><table class="tl">' + D.timeline.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('') + '</table>';
+    if (amb) {
+      html += '<h3>Penanganan medis</h3>' + docRows([
+        ['Rumah sakit tujuan', DEST.rs.label], ['Jarak ke RS', '± ' + destKm('rs') + ' km'],
+        ['Triase awal dari pelapor', triText()], ['Biaya ambulans', 'Sesuai ketentuan'],
+        state.needTow ? ['Kendaraan', 'Diderek ke gerbang tol terdekat, gratis'] : null
+      ]);
+    } else {
+      const d = DEST[D.destKey];
+      html += '<h3>Derek dan biaya</h3>' + docRows([
+        ['Tujuan derek', d.label], ['Jarak derek', '± ' + D.f.km + ' km'],
+        ['Rincian biaya', d.free ? 'Gratis sampai gerbang tol terdekat' : D.f.formula.replace(/\.$/, '')],
+        ['Total', D.f.text],
+        ['Disetujui', state.fareAt != null ? 'Pukul ' + hhmm(simDate(state.fareAt)) + ' oleh pelapor di aplikasi' : 'Belum disetujui'],
+        d.free ? null : ['Dasar tarif', 'Tarif derek Golongan I, info publik. Cek ketentuan terbaru Jasa Marga.']
+      ]);
+    }
+    html += '<h3>Lampiran</h3>';
+    const n = state.attachCount || 0;
+    if (attachments.length) html += '<div class="doc-thumbs">' + attachments.map((x, i) => thumbHtml(x, i, false)).join('') + '</div>';
+    else html += '<p class="muted small">' + (n ? n + ' foto/video terlampir (pratinjau hilang setelah halaman dimuat ulang).' : 'Tidak ada foto atau video.') + '</p>';
+    html += '<p class="doc-foot">Dokumen simulasi dari prototype konsep Kelompok 9 untuk pelatihan design thinking. Bukan dokumen resmi Jasa Marga dan tidak berlaku untuk klaim asuransi sungguhan. Semua nama, pelat, dan nomor tiket rekaan. Dibuat ' + esc(D.day) + ' pukul ' + esc(nowLabel()) + '.</p>';
+    box.innerHTML = html;
+  }
+  function docText() {
+    const D = docData();
+    const lines = ['LAPORAN KEJADIAN (DOKUMEN SIMULASI, BUKAN DOKUMEN RESMI)', 'Travoy Help · tiket ' + state.ticket + ' · ' + D.day,
+      'Bantuan: ' + (D.amb ? 'Emergency · ambulans' : 'Towing · derek') + ' · ' + (state.issue || '-'),
+      'Lokasi: ' + D.rk.ruas + ', ' + D.rk.km + ' · ' + D.loc.lat.toFixed(5) + ', ' + D.loc.lng.toFixed(5),
+      'Kendaraan: ' + VEHICLE.name + ' · ' + VEHICLE.plate + ' (rekaan) · ' + VEHICLE.gol,
+      'Petugas: ' + PIC.name + ' · ' + PIC.unit, 'Kronologi:'].concat(D.timeline.map(r => '- ' + r[0] + ' ' + r[1]));
+    if (D.amb) lines.push('RS tujuan: ' + DEST.rs.label + ' · Triase: ' + triText() + ' · Biaya: sesuai ketentuan');
+    else lines.push('Derek: ' + DEST[D.destKey].label + ' · ± ' + D.f.km + ' km · ' + D.f.text + (state.fareAt != null ? ' · disetujui ' + hhmm(simDate(state.fareAt)) : ''));
+    return lines.join('\n');
+  }
+  function docPdf() {
+    plainToast('🖨️', 'Simpan sebagai PDF', 'Di jendela cetak, pilih "Simpan sebagai PDF" sebagai printer.');
+    setTimeout(() => window.print(), 400);
+  }
+  async function docShare() {
+    const text = docText();
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Laporan kejadian ' + state.ticket, text }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(text); plainToast('📋', 'Ringkasan laporan disalin', 'Tempel ke chat atau email ke pihak asuransi.'); }
+    catch (e) { plainToast('ℹ️', 'Tidak bisa membagikan', 'Pakai Unduh PDF lalu kirim file-nya.'); }
+  }
+
   /* ---------------- Survey ---------------- */
   const STAR_TXT = ['Ketuk bintang', 'Sangat kurang', 'Kurang', 'Cukup', 'Baik', 'Sangat baik'];
   function renderSurvey() {
@@ -1112,6 +1269,7 @@
     if (!state.dest) state.dest = 'gerbang';
     const e = elapsed();
     state.fareOk = true;
+    state.fareAt = Math.round(Math.max(e, T.travelEnd));
     state.elapsedBase = e; state.segStart = Date.now();
     notify({ id: 'fareok', icon: '🧾', title: 'Tarif disetujui', body: DEST[state.dest].label + ' · ' + fareInfo(state.dest).text + '. Petugas menaikkan kendaraanmu ke derek.' }, true);
     save(); ensureTowRoute(); tick(true);
@@ -1229,7 +1387,7 @@
       const was = state.tri[d.tri] === d.val;
       state.tri[d.tri] = was ? null : d.val;
       $$('[data-tri="' + d.tri + '"]').forEach(c => c.classList.toggle('on', !was && c === t));
-      save(); return;
+      save(); infoUpdated(); return;
     }
     if (d.go) { show(d.go); return; }
     if (d.open) { openModal(d.open); return; }
@@ -1240,10 +1398,10 @@
       state.issue = d.issue;
       $$('[data-issue]').forEach(c => c.classList.toggle('on', c === t));
       $('#crashNote').hidden = isAmb() || d.issue !== 'Kecelakaan';
-      updateSendBtn(); save(); return;
+      updateSendBtn(); save(); infoUpdated(); return;
     }
-    if (d.lane) { state.lane = d.lane; $$('#laneChips .chip').forEach(c => c.classList.toggle('on', c === t)); save(); return; }
-    if (d.step) { state.pax = Math.min(9, Math.max(1, state.pax + Number(d.step))); $('#paxOut').textContent = state.pax; save(); return; }
+    if (d.lane) { state.lane = d.lane; $$('#laneChips .chip').forEach(c => c.classList.toggle('on', c === t)); save(); infoUpdated(); return; }
+    if (d.step) { state.pax = Math.min(9, Math.max(1, state.pax + Number(d.step))); $('#paxOut').textContent = state.pax; save(); infoUpdated(); return; }
     if (d.star) { state.rating = Number(d.star); paintStars(); save(); return; }
     if (t.closest('#likeChips')) {
       const txt = t.textContent; t.classList.toggle('on');
@@ -1252,8 +1410,8 @@
     }
     if (t.closest('#quickReplies')) { sendChat(t.textContent); return; }
     if (d.dest) { pickDest(d.dest); return; }
-    if (d.rm !== undefined) { const i = Number(d.rm); const x = attachments[i]; if (x) { URL.revokeObjectURL(x.url); attachments.splice(i, 1); renderThumbs(); } return; }
-    if (t.id === 'sendBtn') { sendReport(); return; }
+    if (d.rm !== undefined) { const i = Number(d.rm); const x = attachments[i]; if (x) { URL.revokeObjectURL(x.url); attachments.splice(i, 1); renderThumbs(); infoUpdated(); } return; }
+    if (t.id === 'sendBtn' || t.id === 'ambSendBtn') { sendReport(); return; }
     if (t.id === 'submitSurvey') { submitSurvey(); return; }
     switch (d.action) {
       case 'retry-gps': requestLocation(); break;
@@ -1272,14 +1430,21 @@
       case 'call-retry': startCall(); break;
       case 'call-done': finishCall(); break;
       case 'reset': reset(); break;
+      case 'laporan-back': show(state.active ? (laporanBack === 'laporan' ? 'track' : laporanBack) : 'home'); break;
+      case 'doc-pdf': docPdf(); break;
+      case 'doc-share': docShare(); break;
       case 'reset-all': fullReset(); break;
       case 'cancel': cancelReq(); break;
       case 'skip-survey': reset(); break;
     }
   });
   $('#overlay').addEventListener('click', () => closeModal());
-  $('#vulnerable').addEventListener('change', e => { state.vulnerable = e.target.checked; save(); });
-  $('#needTow').addEventListener('change', e => { state.needTow = e.target.checked; save(); });
+  $('#vulnerable').addEventListener('change', e => { state.vulnerable = e.target.checked; save(); infoUpdated(); });
+  $('#needTow').addEventListener('change', e => {
+    state.needTow = e.target.checked;
+    if (state.active && state.needTow) state.tow2At = Math.max(0, Math.round(elapsed()));
+    save(); infoUpdated();
+  });
 
   /* ---------------- Start ---------------- */
   if (VIEWER) {

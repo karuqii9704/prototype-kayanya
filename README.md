@@ -15,7 +15,7 @@ Kumpulan prototype. Yang pertama: **Travoy Help**.
 ### Alur yang bisa dicoba
 
 1. **Bantuan Darurat** di beranda membuka **2 tombol besar: Emergency dan Towing**.
-   - **Emergency (ambulans):** triase cepat yang boleh dilewati (jumlah korban, sadar atau tidak, perdarahan berat), status Diterima, Ambulans berangkat, Dalam perjalanan, Tiba di lokasi, Menuju RS, dengan posisi ambulans live dan ETA. RS tujuan rekaan (ilustrasi), biaya "sesuai ketentuan". Bisa centang **Kendaraan juga butuh derek** supaya derek pendamping ikut dikirim.
+   - **Emergency (ambulans):** satu tombol merah besar langsung mengirim permintaan dengan lokasi otomatis. Info pendukung (jenis kejadian, triase yang boleh dilewati, foto/video, kendaraan juga butuh derek) diisi setelah terkirim dan langsung masuk ke tiket. Status Diterima, Ambulans berangkat, Dalam perjalanan, Tiba di lokasi, Menuju RS, dengan posisi ambulans live dan ETA. RS tujuan rekaan (ilustrasi), biaya "sesuai ketentuan". Bisa centang **Kendaraan juga butuh derek** supaya derek pendamping ikut dikirim.
    - **Towing (derek):** pilih jenis masalah, posisi kendaraan, dan jumlah orang.
    Bisa ditambah **foto atau video singkat** kondisi lapangan (maksimal 3, video maksimal 30 detik). File hanya tampil di HP dan tidak diunggah ke mana pun.
 2. **Lokasi otomatis** dari GPS HP. Kalau izin ditolak atau sinyal lemah, prototype memakai lokasi simulasi di Tol Jakarta-Tangerang.
@@ -30,6 +30,8 @@ Kumpulan prototype. Yang pertama: **Travoy Help**.
 10. **Survei kepuasan** setelah bantuan selesai.
 
 Jam di aplikasi disimulasikan mulai pukul 22.15 (konteks pulang lembur), dan sapaan mengikuti jam itu.
+
+**Laporan kejadian** untuk klaim asuransi tersedia setelah bantuan selesai (layar status, survei, dan terima kasih): nomor tiket, kronologi jam per status, lokasi (koordinat, ruas, KM perkiraan), kendaraan, petugas dan pelat unit, tujuan, jarak dan rincian tarif dengan jam persetujuan, triase untuk Emergency, dan lampiran. Tombol **Unduh PDF** memakai cetak browser, tombol **Bagikan** mengirim ringkasannya. Ditandai sebagai dokumen simulasi, bukan dokumen resmi.
 
 **Reset demo** ada di strip kuning paling atas: satu ketukan kembali ke beranda dan menghapus tiket, pilihan, lampiran, survei, dan data tersimpan.
 
