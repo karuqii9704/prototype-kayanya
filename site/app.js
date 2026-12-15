@@ -31,7 +31,8 @@
     return {
       view: 'home', active: false, ticket: null, issue: null, lane: 'Bahu jalan', pax: 2, vulnerable: false,
       loc: null, route: null, startWall: 0, elapsedBase: 0, segStart: 0,
-      fired: [], notifs: [], unread: 0, chat: [], done: false, rating: 0, likes: [], feedback: ''
+      fired: [], notifs: [], unread: 0, chat: [], done: false, rating: 0, likes: [], feedback: '',
+      attachCount: 0, channel: 'app'
     };
   }
   function load() {
@@ -145,20 +146,83 @@
     return 'TH-' + ymd + '-' + String(Math.floor(1000 + Math.random() * 9000));
   }
 
+  function createTicket(channel) {
+    Object.assign(state, {
+      active: true, done: false, ticket: makeTicket(), loc: pendingLoc, route: null,
+      startWall: Date.now(), elapsedBase: 0, segStart: Date.now(), fired: [], chat: [], notifs: [], unread: 0,
+      rating: 0, likes: [], feedback: '', channel: channel || 'app', attachCount: attachments.length
+    });
+    pendingLoc = null;
+    show('track');
+  }
+
   function sendReport() {
     const btn = $('#sendBtn');
     if (btn.disabled) return;
     btn.disabled = true; btn.classList.add('loading'); btn.textContent = 'Mengirim laporan...';
     setTimeout(() => {
       btn.classList.remove('loading'); btn.textContent = 'Kirim permintaan bantuan';
-      Object.assign(state, {
-        active: true, done: false, ticket: makeTicket(), loc: pendingLoc, route: null,
-        startWall: Date.now(), elapsedBase: 0, segStart: Date.now(), fired: [], chat: [], notifs: [], unread: 0,
-        rating: 0, likes: [], feedback: ''
-      });
-      pendingLoc = null;
-      show('track');
+      createTicket('app');
     }, 1200);
+  }
+
+  /* ---------------- Lampiran foto/video (hanya di HP, tidak diunggah) ---------------- */
+  const MAX_ATTACH = 3, MAX_VIDEO_SEC = 30;
+  let attachments = [];
+  function videoDuration(url) {
+    return new Promise(resolve => {
+      const v = document.createElement('video');
+      v.preload = 'metadata'; v.muted = true;
+      let done = false;
+      const fin = d => { if (!done) { done = true; resolve(d); } };
+      v.onloadedmetadata = () => fin(v.duration);
+      v.onerror = () => fin(NaN);
+      setTimeout(() => fin(NaN), 4000);
+      v.src = url;
+    });
+  }
+  async function addFiles(files) {
+    for (const f of Array.from(files || [])) {
+      if (attachments.length >= MAX_ATTACH) { plainToast('📎', 'Lampiran sudah penuh', 'Maksimal ' + MAX_ATTACH + ' foto atau video.'); break; }
+      const type = (f.type || '').startsWith('video') ? 'video' : (f.type || '').startsWith('image') ? 'image' : null;
+      if (!type) { plainToast('⚠️', 'Jenis file tidak didukung', 'Pilih foto atau video.'); continue; }
+      const url = URL.createObjectURL(f);
+      if (type === 'video') {
+        const d = await videoDuration(url);
+        if (isFinite(d) && d > MAX_VIDEO_SEC + 0.5) {
+          URL.revokeObjectURL(url);
+          plainToast('⏱️', 'Video terlalu panjang', 'Durasinya ' + Math.round(d) + ' detik. Maksimal ' + MAX_VIDEO_SEC + ' detik.');
+          continue;
+        }
+      }
+      attachments.push({ url, type, name: f.name || type });
+    }
+    renderThumbs();
+  }
+  function thumbHtml(a, i, removable) {
+    const media = a.type === 'video'
+      ? '<video src="' + a.url + '" muted playsinline preload="metadata"></video><span class="tag">▶ Video</span>'
+      : '<img src="' + a.url + '" alt="Lampiran ' + (i + 1) + '">';
+    return '<div class="thumb">' + media + (removable ? '<button type="button" class="rm" data-rm="' + i + '" aria-label="Hapus lampiran">×</button>' : '') + '</div>';
+  }
+  function renderThumbs() {
+    const box = $('#thumbs');
+    if (box) box.innerHTML = attachments.map((a, i) => thumbHtml(a, i, true)).join('');
+    $$('.attach-btn').forEach(el => el.classList.toggle('disabled', attachments.length >= MAX_ATTACH));
+  }
+  function clearAttachments() {
+    attachments.forEach(x => URL.revokeObjectURL(x.url));
+    attachments = [];
+    renderThumbs();
+  }
+  function renderAttachRow() {
+    const row = $('#attachRow');
+    if (!row) return;
+    const n = state.attachCount || 0;
+    row.hidden = VIEWER || !n;
+    if (!n) return;
+    $('#attachInfo').textContent = '📎 ' + n + ' foto/video terlampir di laporan' + (attachments.length ? '' : ' (pratinjau hilang setelah halaman dimuat ulang)');
+    $('#miniThumbs').innerHTML = attachments.map((x, i) => thumbHtml(x, i, false)).join('');
   }
 
   /* ---------------- Route ---------------- */
@@ -232,6 +296,7 @@
   async function enterTrack() {
     $('#ticketNo').textContent = state.ticket;
     $$('[data-ticket]').forEach(el => { el.textContent = state.ticket; });
+    renderAttachRow();
     initMap();
     setTimeout(() => map && map.invalidateSize(), 60);
     if (!state.route) {
@@ -303,6 +368,7 @@
     if (!VIEWER) {
       $('#surveyBtn').hidden = si < 4;
       $('#cancelBtn').hidden = si >= 3;
+      $('#skipWaitBtn').hidden = si >= 3;
     }
 
     if (map && state.route && routeCum) {
@@ -320,8 +386,9 @@
   function events() {
     const who = VIEWER ? 'Joko' : 'kamu';
     return [
-      { id: 'recv', at: 0, icon: '📝', title: 'Laporan diterima', body: () => 'Tiket ' + state.ticket + ' dibuat. Sedang menunjuk petugas terdekat.' },
+      { id: 'recv', at: 0, icon: '📝', title: 'Laporan diterima', body: () => state.channel === 'call' ? 'Operator call center membuat tiket ' + state.ticket + ' untuk ' + who + '. Sedang menunjuk petugas terdekat.' : 'Tiket ' + state.ticket + ' dibuat. Sedang menunjuk petugas terdekat.' },
       { id: 'assign', at: T.assign, icon: '👷', title: 'Petugas ditunjuk', body: () => PIC.name + ' (' + PIC.unit.split(' · ')[0] + ') menangani laporan ' + who + '.' },
+      ...(state.attachCount > 0 ? [{ id: 'media', at: T.assign + 2, icon: '📷', title: 'Foto/video sudah dilihat', body: () => PIC.name + ' sudah melihat ' + state.attachCount + ' lampiran kondisi lapangan dan menyiapkan peralatan yang sesuai.' }] : []),
       { id: 'depart', at: T.depart, icon: '🚚', title: 'Petugas berangkat', body: () => 'Derek berangkat dari pos layanan, ' + fmtKm(routeLen()) + ' dari lokasi ' + who + '.' },
       { id: 'msg', at: T.depart + 3, icon: '💬', title: 'Pesan dari ' + PIC.name, body: () => greet() + ', Pak Joko. Saya menuju lokasi, mohon tunggu di balik pagar pembatas ya.', chat: true },
       { id: 'travel', at: T.travelStart, icon: '📍', title: 'Dalam perjalanan', body: () => 'Posisi derek tampil langsung di peta. Perkiraan tiba ' + etaMin(T.travelStart) + ' menit.' },
@@ -420,25 +487,56 @@
   function closeModal(silent) {
     $$('.modal').forEach(m => { m.hidden = true; });
     $('#overlay').hidden = true;
-    clearInterval(callTimer); callTimer = null;
+    clearCallTimers();
   }
 
+  let callSeq = [];
+  function clearCallTimers() {
+    clearInterval(callTimer); callTimer = null;
+    callSeq.forEach(clearTimeout); callSeq = [];
+  }
   function startCall() {
-    const st = $('#callState'), info = $('#callInfo');
-    st.textContent = 'Menghubungkan...'; info.textContent = '';
-    let s = 0;
-    setTimeout(() => {
-      if ($('#modal-callcenter').hidden) return;
-      callTimer = setInterval(() => { s++; st.textContent = 'Tersambung · 00:' + String(s).padStart(2, '0'); }, 1000);
-      st.textContent = 'Tersambung · 00:00';
-      if (state.active && !state.done) {
+    clearCallTimers();
+    const st = $('#callState'), info = $('#callInfo'), doneBtn = $('#callDoneBtn');
+    st.textContent = 'Menghubungkan...'; info.innerHTML = '';
+    doneBtn.disabled = true;
+    const active = state.active && !state.done;
+    if (!active && !pendingLoc) requestLocation();
+    const later = (ms, fn) => callSeq.push(setTimeout(() => { if (!$('#modal-callcenter').hidden) fn(); }, ms));
+    const line = html => { const p = document.createElement('p'); p.innerHTML = html; info.appendChild(p); };
+    let sec = 0;
+    later(1500, () => {
+      const clock = () => 'Tersambung · ' + String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+      st.textContent = clock();
+      callTimer = setInterval(() => { sec++; st.textContent = clock(); }, 1000);
+      if (active) {
         const e = elapsed();
         const eta = stepIndex(e) >= 3 ? 'petugas sudah di lokasi Bapak' : 'derek sedang menuju lokasi Bapak, sekitar ' + etaMin(e) + ' menit lagi';
-        info.innerHTML = '<b>Operator melihat tiket ' + state.ticket + ', lokasimu, dan posisi derek.</b><br>"' + greet() + ', Pak Joko. Laporan Bapak sudah kami terima, ' + eta + '. Bapak tidak perlu mengulang cerita."';
-      } else {
-        info.innerHTML = '"' + greet() + ', ada yang bisa kami bantu? Bapak juga bisa memakai tombol Bantuan Darurat supaya lokasi terkirim otomatis."';
+        line('<b>Operator melihat tiket ' + state.ticket + ', lokasimu, dan posisi derek.</b>');
+        line('<span class="op">Operator:</span> "' + greet() + ', Pak Joko. Laporan Bapak sudah kami terima, ' + eta + '. Bapak tidak perlu mengulang cerita."');
+        doneBtn.disabled = false;
+        return;
       }
-    }, 1500);
+      line('<span class="op">Operator:</span> "' + greet() + ', call center Travoy Help. Apa yang bisa kami bantu, Pak?"');
+      later(1800, () => {
+        if (!pendingLoc) useSim('');
+        const where = pendingLoc.source === 'gps' ? 'titik GPS dari HP Bapak' : SIM_LOC.label;
+        line('<span class="op">Operator:</span> "Lokasi Bapak sudah terbaca otomatis: ' + where + '. Bapak menunggu di bahu jalan ya?"');
+        later(1800, () => {
+          line('<span class="op">Operator:</span> "Laporan sudah kami buat dan petugas terdekat sedang kami tunjuk. Silakan tekan <b>Laporan selesai</b> untuk memantau bantuan di aplikasi."');
+          doneBtn.disabled = false;
+        });
+      });
+    });
+  }
+
+  function finishCall() {
+    const active = state.active && !state.done;
+    closeModal();
+    if (active) { show('track'); return; }
+    if (!pendingLoc) useSim('');
+    if (!state.issue) state.issue = 'Dilaporkan via call center';
+    createTicket('call');
   }
 
   function startOfficerCall() {
@@ -560,6 +658,11 @@
     rebase(); speed = v; localStorage.setItem(SPEED_KEY, String(v)); syncSpeedButtons(); save();
     plainToast('⏩', 'Kecepatan demo ' + v + 'x', 'Waktu simulasi berjalan ' + v + ' kali lebih cepat.');
   }
+  function skipWait() {
+    if (VIEWER || !state.active || state.done) return;
+    const e = elapsed();
+    if (e < T.travelEnd) { rebase(); state.elapsedBase += T.travelEnd - e; save(); tick(true); }
+  }
   function skip() {
     if (VIEWER) return;
     if (!state.active) {
@@ -589,6 +692,7 @@
     localStorage.removeItem(KEY);
     if (VIEWER) { location.href = location.pathname; return; }
     state = freshState(); speed = keepSpeed; pendingLoc = null;
+    clearAttachments();
     if (routeLine) { [routeLine, remainLine, postMk, towMk, userMk].forEach(l => map.removeLayer(l)); routeLine = remainLine = postMk = towMk = userMk = null; }
     $('#toasts').innerHTML = '';
     renderBadges();
@@ -609,6 +713,13 @@
   }
 
   /* ---------------- Events ---------------- */
+  document.addEventListener('change', ev => {
+    const inp = ev.target.closest && ev.target.closest('[data-attach]');
+    if (!inp) return;
+    const files = Array.from(inp.files || []);
+    inp.value = '';
+    addFiles(files);
+  });
   document.addEventListener('click', ev => {
     const t = ev.target.closest('button, [data-go], [data-open], [data-action]');
     if (!t) return;
@@ -635,6 +746,7 @@
       save(); return;
     }
     if (t.closest('#quickReplies')) { sendChat(t.textContent); return; }
+    if (d.rm !== undefined) { const i = Number(d.rm); const x = attachments[i]; if (x) { URL.revokeObjectURL(x.url); attachments.splice(i, 1); renderThumbs(); } return; }
     if (t.id === 'sendBtn') { sendReport(); return; }
     if (t.id === 'submitSurvey') { submitSurvey(); return; }
     switch (d.action) {
@@ -648,6 +760,9 @@
       case 'share-wa': window.open('https://wa.me/?text=' + encodeURIComponent(shareText() + ' ' + shareUrl()), '_blank', 'noopener'); break;
       case 'family': openFamily(); break;
       case 'skip': skip(); break;
+      case 'skip-wait': skipWait(); break;
+      case 'call-retry': startCall(); break;
+      case 'call-done': finishCall(); break;
       case 'reset': reset(); break;
       case 'cancel': cancelReq(); break;
       case 'skip-survey': reset(); break;

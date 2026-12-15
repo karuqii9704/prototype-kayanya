@@ -175,6 +175,15 @@
 
           <label class="check"><input type="checkbox" id="vulnerable" /> Ada anak kecil, lansia, atau ibu hamil</label>
 
+          <h3>Foto atau video kondisi lapangan <span class="opt">opsional</span></h3>
+          <div class="attach-btns">
+            <label class="attach-btn"><span>📷</span>Ambil foto<input class="vh" type="file" accept="image/*" capture="environment" data-attach /></label>
+            <label class="attach-btn"><span>🎥</span>Rekam video<input class="vh" type="file" accept="video/*" capture="environment" data-attach /></label>
+            <label class="attach-btn"><span>🖼️</span>Dari galeri<input class="vh" type="file" accept="image/*,video/*" multiple data-attach /></label>
+          </div>
+          <div class="thumbs" id="thumbs"></div>
+          <p class="fineprint tight">Maksimal 3 lampiran, video maksimal 30 detik. Di prototype ini file hanya tampil di HP-mu dan tidak diunggah ke mana pun.</p>
+
           <p class="fineprint">Laporan ini otomatis tercatat juga di call center, jadi kalau kamu menelepon, petugas sudah melihat lokasi dan tiketmu.</p>
         </div>
 
@@ -213,6 +222,7 @@
             </div>
             <div class="status-badge" id="statusBadge">Diterima</div>
           </div>
+          <button type="button" class="skip-wait" id="skipWaitBtn" data-action="skip-wait" data-reporter-only>⏭ Lewati, derek sudah tiba <small>(demo)</small></button>
 
           <ol class="steps" id="steps">
             <li data-step="0"><span class="dot"></span><div><b>Diterima</b><small>Tiket dibuat, petugas ditunjuk</small></div><time></time></li>
@@ -235,6 +245,12 @@
               <button type="button" class="round-btn" data-open="chat" aria-label="Kirim pesan ke petugas">💬</button>
               <button type="button" class="round-btn" data-open="officercall" aria-label="Telepon petugas">📞</button>
             </div>
+          </div>
+
+          <div class="attach-row" id="attachRow" hidden data-reporter-only>
+            <span>📎</span>
+            <div><b>Lampiran kondisi lapangan</b><small id="attachInfo"></small></div>
+            <div class="mini-thumbs" id="miniThumbs"></div>
           </div>
 
           <div class="action-grid" data-reporter-only>
@@ -343,8 +359,12 @@
           <small class="muted">Nomor disamarkan · simulasi</small>
           <p class="call-state" id="callState">Menghubungkan...</p>
           <div class="call-info" id="callInfo"></div>
+          <div class="call-actions">
+            <button type="button" class="call-btn" data-action="call-retry"><span>🔄</span>Telepon ulang</button>
+            <button type="button" class="call-btn primary" id="callDoneBtn" data-action="call-done" disabled><span>✓</span>Laporan selesai</button>
+          </div>
           <button type="button" class="hangup" data-close aria-label="Akhiri panggilan">✆</button>
-          <small class="muted">Panggilan ini simulasi, tidak ada telepon sungguhan.</small>
+          <small class="muted">Panggilan ini simulasi, tidak ada telepon sungguhan. Kalau panggilan tidak masuk, tekan Telepon ulang.</small>
         </div>
       </div>
 
