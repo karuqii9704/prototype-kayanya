@@ -11,15 +11,15 @@
   const SPEED_KEY = 'travoyHelpDemo.speed2';
   const SCALE = 1; // waktu simulasi = waktu nyata; tombol kecepatan demo hanya memadatkan waktu
   // Kecepatan rata-rata (m/detik) di tol malam hari, dipakai untuk ETA dari jarak rute di peta
-  const VKMH = { derek: 50, ambulans: 70, derekMuat: 40, keRs: 60 };
+  const VKMH = { derek: 50, ambulans: 70, mcs: 55, derekMuat: 40, keRs: 60 };
   const ms = kmh => kmh / 3.6;
   // Timeline dalam detik sejak laporan dibuat. Perjalanan dihitung dari panjang rute sebenarnya.
   const T = {
-    get assign() { return isAmb() ? 20 : 35; },          // menunjuk petugas
-    get depart() { return isAmb() ? 75 : 150; },         // persiapan unit sebelum berangkat
+    get assign() { return isAmb() ? 20 : isMcs() ? 30 : 35; },          // menunjuk petugas
+    get depart() { return isAmb() ? 75 : isMcs() ? 90 : 150; },         // persiapan unit sebelum berangkat
     get travelStart() { return this.depart + 15; },
     get travelEnd() { return this.travelStart + travelSec(); },
-    get load() { return isAmb() ? 420 : 300; }           // penanganan di lokasi
+    get load() { return isAmb() ? 420 : isMcs() ? 60 : 300; }           // penanganan di lokasi (MCS: memeriksa kendaraan)
   };
   function routeMeters(R) { let m = 0; for (let i = 1; i < (R || []).length; i++) m += hav(R[i - 1], R[i]); return m; }
   function approachMeters() {
@@ -27,7 +27,7 @@
     const l = state.loc || SIM_LOC;
     return hav([l.lat + 0.006, l.lng + 0.034], [l.lat, l.lng]) * 1.35; // perkiraan sebelum rute selesai dihitung
   }
-  function travelSec() { return Math.round(approachMeters() / ms(isAmb() ? VKMH.ambulans : VKMH.derek)); }
+  function travelSec() { return Math.round(approachMeters() / ms(isAmb() ? VKMH.ambulans : isMcs() ? VKMH.mcs : VKMH.derek)); }
   // Derek ke tujuan: durasi dalam detik demo, arah titik tujuan relatif dari lokasi pengguna (ilustrasi)
   const TOW = {
     gerbang: { dur: 24, off: [-0.003, -0.026], icon: '🚧' },
@@ -36,17 +36,29 @@
     rs: { dur: 36, off: [0.016, -0.045], icon: '🏥' }
   };
   function isAmb() { return state.svc === 'ambulans'; }
+  function isMcs() { return state.svc === 'mcs'; }
+  // Support dipilah sesuai keluhan: perbaikan di tempat ditangani MCS Jasa Marga, sisanya derek
+  const MCS_ISSUES = {
+    'Kehabisan BBM': { act: 'Isi BBM darurat secukupnya sampai SPBU terdekat', sec: 300 },
+    'Ban bocor': { act: 'Ganti ban dengan ban serep', sec: 900 },
+    'Aki soak': { act: 'Jumper aki supaya mesin menyala lagi', sec: 600 },
+    'Perbaikan ringan': { act: 'Perbaikan ringan di lokasi', sec: 900 },
+    'Tidak tahu / lainnya': { act: 'Cek kendaraan, perbaikan ringan bila bisa', sec: 900 }
+  };
+  function supportUnit(issue) { return MCS_ISSUES[issue] ? 'mcs' : 'derek'; }
+  function mcsInfo() { return MCS_ISSUES[state.issue] || MCS_ISSUES['Tidak tahu / lainnya']; }
+  function stepsList() { return isAmb() ? STEPS_AMB : isMcs() ? STEPS_MCS : STEPS_DEREK; }
   function towKey() { return isAmb() ? 'rs' : TOW[state.dest] && state.dest !== 'rs' ? state.dest : 'gerbang'; }
-  function vw() { return isAmb() ? 'ambulans' : 'derek'; }
-  function vIc() { return isAmb() ? '🚑' : '🚚'; }
-  function vCls() { return isAmb() ? 'mk-tow amb' : 'mk-tow'; }
+  function vw() { return isAmb() ? 'ambulans' : isMcs() ? 'unit MCS' : 'derek'; }
+  function vIc() { return isAmb() ? '🚑' : isMcs() ? '🛠️' : '🚚'; }
+  function vCls() { return isAmb() ? 'mk-tow amb' : isMcs() ? 'mk-tow mcs' : 'mk-tow'; }
   function towStart() { return T.travelEnd + T.load; }
   function towMeters() {
     if (state.towRoute && state.towFor === towKey()) return state.towM || (state.towM = routeMeters(state.towRoute));
     const l = state.loc || SIM_LOC, o = TOW[towKey()].off;
     return hav([l.lat, l.lng], [l.lat + o[0], l.lng + o[1]]) * 1.3;
   }
-  function towEnd() { return towStart() + Math.round(towMeters() / ms(isAmb() ? VKMH.keRs : VKMH.derekMuat)); }
+  function towEnd() { if (isMcs()) return towStart() + mcsInfo().sec; return towStart() + Math.round(towMeters() / ms(isAmb() ? VKMH.keRs : VKMH.derekMuat)); }
   function finishAt() { return towEnd() + 60; }
   function stepAt() { return [0, T.depart, T.travelStart, T.travelEnd, towStart(), towEnd()]; }
   const STEPS_DEREK = [
@@ -57,11 +69,16 @@
     ['Diterima', 'Tiket dibuat, tim medis ditunjuk'], ['Ambulans berangkat', 'Ambulans meninggalkan pos'],
     ['Dalam perjalanan', 'Posisi ambulans tampil di peta'], ['Tiba di lokasi', 'Petugas medis menangani korban'],
     ['Menuju RS', 'Korban dibawa ke rumah sakit'], ['Selesai', 'Korban diserahkan ke rumah sakit']];
-  const STEP_LABEL = new Proxy([], { get: (a, k) => (isAmb() ? STEPS_AMB : STEPS_DEREK)[k] ? (isAmb() ? STEPS_AMB : STEPS_DEREK)[k][0] : a[k] });
+  const STEPS_MCS = [
+    ['Diterima', 'Tiket dibuat, petugas MCS ditunjuk'], ['MCS berangkat', 'Unit MCS meninggalkan pos'],
+    ['Dalam perjalanan', 'Posisi unit MCS tampil di peta'], ['Tiba di lokasi', 'Petugas memeriksa kendaraanmu'],
+    ['Ditangani di lokasi', 'Perbaikan langsung di tempat, tanpa derek'], ['Selesai', 'Kendaraan bisa jalan lagi']];
+  const STEP_LABEL = new Proxy([], { get: (a, k) => stepsList()[k] ? stepsList()[k][0] : a[k] });
   const SIM_LOC = { lat: -6.2096, lng: 106.6990, label: 'Tol Jakarta-Tangerang, arah Tangerang' };
   const PIC_DEREK = { name: 'Budi Santoso', unit: 'Derek JT-07 · B 9417 TRH' };
   const PIC_AMB = { name: 'Ns. Rina Hapsari', unit: 'Ambulans JM-03 · B 1192 TRA' };
-  const PIC = new Proxy({}, { get: (o, k) => (isAmb() ? PIC_AMB : PIC_DEREK)[k] });
+  const PIC_MCS = { name: 'Andi Pratama', unit: 'MCS JT-05 · B 9276 TRM' };
+  const PIC = new Proxy({}, { get: (o, k) => (isAmb() ? PIC_AMB : isMcs() ? PIC_MCS : PIC_DEREK)[k] });
 
   const params = new URLSearchParams(location.search);
   const VIEWER = params.has('lacak');
@@ -103,10 +120,10 @@
     s.ticket = params.get('lacak');
     s.loc = { lat: Number(params.get('lat')) || SIM_LOC.lat, lng: Number(params.get('lng')) || SIM_LOC.lng, source: 'shared' };
     s.startWall = Number(params.get('w')) || shareStart;
-    s.issue = params.get('i') || 'Mogok / mesin mati';
+    s.issue = params.get('i') || 'Mobil harus diderek';
     s.elapsedBase = 0; s.segStart = shareStart; s.viewerSpeed = sp;
     s.clockOffset = Number(params.get('co')) || 0; s.dest = params.get('d') || null; s.fareOk = true;
-    s.svc = params.get('sv') === 'ambulans' ? 'ambulans' : 'derek'; s.needTow = params.get('nt') === '1';
+    s.svc = ['ambulans', 'mcs'].includes(params.get('sv')) ? params.get('sv') : 'derek'; s.needTow = params.get('nt') === '1';
     return s;
   }
 
@@ -181,6 +198,17 @@
     $('#crashNote').hidden = amb || state.issue !== 'Kecelakaan';
     renderThumbs();
   }
+  function renderUnitHint() {
+    const el = $('#unitHint');
+    if (!el) return;
+    const i = state.issue;
+    if (isAmb() || !i) { el.hidden = true; return; }
+    el.hidden = false;
+    el.classList.toggle('mcs', supportUnit(i) === 'mcs');
+    el.textContent = i === 'Tidak tahu / lainnya' ? '🛠️ MCS Jasa Marga cek dulu. Kalau tidak bisa diperbaiki di tempat, derek dipanggil di tiket yang sama.'
+      : supportUnit(i) === 'mcs' ? '🛠️ Ditangani MCS Jasa Marga: diperbaiki di lokasi, tanpa derek.'
+      : '🚚 Ditangani derek: kendaraan dibawa ke gerbang tol, bengkel, atau rumah.';
+  }
   let infoTimer = null;
   function infoUpdated() {
     if (!(state.active && !state.done && isAmb())) return;
@@ -204,7 +232,8 @@
     $('#ambSendBox').hidden = !amb;
     $('#supportInfo').hidden = amb;
     $('#ccNote').hidden = amb;
-    $('#reportTitle').textContent = amb ? 'Emergency' : 'Minta derek';
+    $('#reportTitle').textContent = amb ? 'Emergency' : 'Minta bantuan';
+    if (!amb && !state.active) state.svc = 'derek';
     $('#ambBanner').hidden = !amb;
     $('#ambBlock').hidden = !amb;
     $('#ambIssueChips').hidden = !amb;
@@ -219,6 +248,7 @@
     $('#paxOut').textContent = state.pax;
     $('#vulnerable').checked = state.vulnerable;
     $('#crashNote').hidden = amb || state.issue !== 'Kecelakaan';
+    renderUnitHint();
     if (!pendingLoc) requestLocation();
     updateSendBtn();
   }
@@ -270,11 +300,12 @@
   }
 
   function createTicket(channel) {
+    if (!isAmb()) state.svc = supportUnit(state.issue);
     Object.assign(state, {
       active: true, done: false, ticket: makeTicket(), loc: pendingLoc, route: null,
       startWall: Date.now(), elapsedBase: 0, segStart: Date.now(), fired: [], chat: [], notifs: [], unread: 0,
       rating: 0, likes: [], feedback: '', channel: channel || 'app', attachCount: attachments.length,
-      dest: null, fareOk: isAmb(), clockOffset: HOME_OFFSET, towRoute: null, towFor: null, routeM: null, towM: null,
+      dest: null, fareOk: isAmb() || isMcs(), clockOffset: HOME_OFFSET, towRoute: null, towFor: null, routeM: null, towM: null,
       needTow: isAmb() && !!state.needTow, tow2At: 0, fareAt: null
     });
     clearTowLayers();
@@ -651,7 +682,7 @@
       routeLine = L.polyline(R, { color: '#0b3a78', weight: 5, opacity: .22, dashArray: '2 9', lineCap: 'round' }).addTo(map);
       remainLine = L.polyline(R, { color: '#12519f', weight: 5, opacity: .9 }).addTo(map);
       postMk = L.marker(R[0], { icon: divIcon('mk-post', '🏢', 28), title: 'Pos layanan (rekaan)' }).addTo(map);
-      towMk = L.marker(R[0], { icon: divIcon(vCls(), vIc(), 40), zIndexOffset: 800, title: isAmb() ? 'Ambulans' : 'Derek' }).addTo(map);
+      towMk = L.marker(R[0], { icon: divIcon(vCls(), vIc(), 40), zIndexOffset: 800, title: isAmb() ? 'Ambulans' : isMcs() ? 'Unit MCS' : 'Derek' }).addTo(map);
       userMk = L.marker(R[R.length - 1], { icon: divIcon('mk-user', '', 22), zIndexOffset: 700, title: 'Lokasimu' }).addTo(map);
     } else {
       routeLine.setLatLngs(R); postMk.setLatLng(R[0]); userMk.setLatLng(R[R.length - 1]);
@@ -663,16 +694,17 @@
 
   let stepsMode = null;
   function renderModeUi() {
-    const mode = isAmb() ? 'amb' : 'derek';
+    const mode = state.svc;
     if (stepsMode === mode) return;
     stepsMode = mode;
-    const list = isAmb() ? STEPS_AMB : STEPS_DEREK;
+    const list = stepsList();
     $$('#steps li').forEach((li, k) => { li.querySelector('b').textContent = list[k][0]; li.querySelector('small').textContent = list[k][1]; });
     $('#safetyShort').innerHTML = (isAmb() ? SAFETY_AMB_SHORT : SAFETY_DEREK_SHORT).map(x => '<li>' + x + '</li>').join('');
     $('#safetyLong').innerHTML = (isAmb() ? SAFETY_AMB_LONG : SAFETY_DEREK_LONG).map(x => '<li>' + x + '</li>').join('');
     $('#ambCard').hidden = !isAmb();
+    $('#mcsCard').hidden = !isMcs();
     syncAmbInfo();
-    $('#map').setAttribute('aria-label', isAmb() ? 'Peta posisi ambulans dan lokasimu' : 'Peta posisi derek dan lokasimu');
+    $('#map').setAttribute('aria-label', 'Peta posisi ' + vw() + ' dan lokasimu');
   }
   function triText() {
     const t = state.tri || {};
@@ -684,7 +716,14 @@
   }
   function tow2Start() { return (state.tow2At || 0) + 165; } // derek bersiap ± 2,5 menit sejak diminta, lalu berangkat
   function tow2Arrive() { return tow2Start() + Math.round(approachMeters() / ms(VKMH.derek)); }
+  function renderMcsCard(e) {
+    if (!isMcs()) return;
+    $('#mcsIssue').textContent = state.issue || '-';
+    $('#mcsAct').textContent = mcsInfo().act + ' (ilustrasi)';
+    $('#mcsDur').textContent = '± ' + Math.round(mcsInfo().sec / 60) + ' menit setelah petugas memeriksa (ilustrasi)';
+  }
   function renderAmbCard(e) {
+    renderMcsCard(e);
     if (!isAmb()) return;
     const infoOn = !VIEWER && state.active && !finished();
     if ($('#ambInfoCard').hidden === infoOn) $('#ambInfoCard').hidden = !infoOn;
@@ -727,7 +766,12 @@
     } else if (si === 3) {
       $('#etaLabel').textContent = 'Status';
       $('#etaVal').textContent = 'Tiba'; $('#etaUnit').hidden = true;
-      $('#distVal').textContent = isAmb() ? 'Petugas medis sedang menangani korban' : !VIEWER && !state.fareOk ? 'Menunggu persetujuan tarif darimu' : 'Petugas sedang menangani kendaraanmu';
+      $('#distVal').textContent = isAmb() ? 'Petugas medis sedang menangani korban' : isMcs() ? 'Petugas MCS sedang memeriksa kendaraanmu' : !VIEWER && !state.fareOk ? 'Menunggu persetujuan tarif darimu' : 'Petugas sedang menangani kendaraanmu';
+    } else if (si === 4 && isMcs()) {
+      $('#etaLabel').textContent = 'Perkiraan selesai';
+      $('#etaVal').textContent = towEta(e);
+      $('#etaUnit').hidden = false;
+      $('#distVal').textContent = 'MCS: ' + mcsInfo().act.charAt(0).toLowerCase() + mcsInfo().act.slice(1) + ' · selesai sekitar pukul ' + hhmm(simDate(towEnd()));
     } else if (si === 4) {
       towPrep();
       $('#etaLabel').textContent = 'Tiba di ' + DEST[towKey()].short;
@@ -739,7 +783,7 @@
     } else {
       $('#etaLabel').textContent = 'Status';
       $('#etaVal').textContent = 'Selesai'; $('#etaUnit').hidden = true;
-      $('#distVal').textContent = isAmb() ? 'Korban sudah diserahkan ke ' + DEST.rs.short + '.' : 'Sampai di ' + DEST[towKey()].short + '. Bantuan tuntas.';
+      $('#distVal').textContent = isAmb() ? 'Korban sudah diserahkan ke ' + DEST.rs.short + '.' : isMcs() ? 'Kendaraanmu sudah bisa jalan lagi. Bantuan tuntas.' : 'Sampai di ' + DEST[towKey()].short + '. Bantuan tuntas.';
     }
 
     if (!VIEWER) {
@@ -748,13 +792,13 @@
       $('#cancelBtn').hidden = si >= 3;
       const sw = $('#skipWaitBtn');
       sw.hidden = !(si < 3 || si === 4 || (si === 3 && state.fareOk));
-      sw.innerHTML = si === 4 ? '⏭ Lewati, sudah sampai tujuan <small>(demo)</small>'
-        : si === 3 ? '⏭ Lewati penanganan di lokasi <small>(demo)</small>'
+      sw.innerHTML = si === 4 ? (isMcs() ? '⏭ Lewati, perbaikan selesai <small>(demo)</small>' : '⏭ Lewati, sudah sampai tujuan <small>(demo)</small>')
+        : si === 3 ? (isMcs() ? '⏭ Lewati pemeriksaan <small>(demo)</small>' : '⏭ Lewati penanganan di lokasi <small>(demo)</small>')
         : '⏭ Lewati, ' + vw() + ' sudah tiba <small>(demo)</small>';
     }
     renderFare(si);
 
-    if (map && e >= T.travelEnd && state.fareOk && !state.towRoute) ensureTowRoute();
+    if (map && !isMcs() && e >= T.travelEnd && state.fareOk && !state.towRoute) ensureTowRoute();
     if (map && si >= 4 && state.towRoute) { renderTow(e, si); return; }
     if (towPhaseShown) {
       clearTowLayers();
@@ -806,6 +850,7 @@
   function events() {
     const who = VIEWER ? 'Joko' : 'kamu';
     if (isAmb()) return ambEvents(who);
+    if (isMcs()) return mcsEvents(who);
     return [
       { id: 'recv', at: 0, icon: '📝', title: 'Laporan diterima', body: () => state.channel === 'call' ? 'Operator call center membuat tiket ' + state.ticket + ' untuk ' + who + '. Sedang menunjuk petugas terdekat.' : 'Tiket ' + state.ticket + ' dibuat. Sedang menunjuk petugas terdekat.' },
       { id: 'assign', at: T.assign, icon: '👷', title: 'Petugas ditunjuk', body: () => PIC.name + ' (' + PIC.unit.split(' · ')[0] + ') menangani laporan ' + who + '.' },
@@ -820,6 +865,23 @@
       ...(!VIEWER && !state.fareOk ? [{ id: 'fare', at: T.travelEnd, icon: '🧾', title: 'Konfirmasi tarif', body: () => PIC.name + ' sudah memeriksa kendaraan. Setujui tarif supaya derek dimulai.' }] : []),
       { id: 'tow', at: towStart(), icon: '🚚', title: 'Kendaraan mulai diderek', body: () => 'Menuju ' + DEST[towKey()].short + '. Perkiraan tiba ' + towEta(towStart()) + ' menit. Lihat rutenya di peta.' },
       { id: 'dropoff', at: towEnd(), icon: TOW[towKey()].icon, title: 'Sampai di tujuan', body: () => 'Kendaraan ' + (VIEWER ? 'Joko' : 'kamu') + ' sudah sampai di ' + DEST[towKey()].short + '.' },
+      { id: 'finish', at: finishAt(), icon: '🏁', title: 'Bantuan selesai', body: () => VIEWER ? 'Bantuan untuk Joko sudah tuntas.' : 'Terima kasih sudah menunggu. Yuk, beri penilaian layanan.' }
+    ];
+  }
+
+  function mcsEvents(who) {
+    return [
+      { id: 'recv', at: 0, icon: '📝', title: 'Laporan diterima', body: () => (state.channel === 'call' ? 'Operator call center membuat tiket ' : 'Tiket ') + state.ticket + ' dibuat. Keluhan ' + (state.issue || '').toLowerCase() + ' diteruskan ke MCS Jasa Marga.' },
+      { id: 'assign', at: T.assign, icon: '🛠️', title: 'Petugas MCS ditunjuk', body: () => PIC.name + ' (' + PIC.unit.split(' · ')[0] + ') menangani laporan ' + who + '.' },
+      ...(state.attachCount > 0 ? [{ id: 'media', at: T.assign + 2, icon: '📷', title: 'Foto/video sudah dilihat', body: () => PIC.name + ' sudah melihat ' + state.attachCount + ' lampiran dan menyiapkan peralatan yang sesuai.' }] : []),
+      { id: 'depart', at: T.depart, icon: '🛠️', title: 'MCS berangkat', body: () => 'Unit MCS berangkat dari pos layanan, ' + fmtKm(routeLen()) + ' dari lokasi ' + who + '.' },
+      { id: 'msg', at: T.depart + 3, icon: '💬', title: 'Pesan dari ' + PIC.name, body: () => greet() + ', Pak Joko. Saya dari MCS menuju lokasi, mohon tunggu di balik pagar pembatas ya.', chat: true },
+      { id: 'travel', at: T.travelStart, icon: '📍', title: 'Dalam perjalanan', body: () => 'Posisi unit MCS tampil langsung di peta. Perkiraan tiba ' + etaMin(T.travelStart) + ' menit.' },
+      { id: 'half', at: T.travelStart + (T.travelEnd - T.travelStart) * 0.5, icon: '⏱️', title: 'MCS sudah setengah jalan', body: () => 'Sekitar ' + etaMin(elapsed()) + ' menit lagi.' },
+      { id: 'near', at: T.travelStart + (T.travelEnd - T.travelStart) * 0.85, icon: '🔔', title: 'Petugas sudah dekat', body: () => 'Unit MCS kurang dari ' + fmtKm(routeLen() * 0.15 + 50) + '. Tetap tunggu di tempat aman.' },
+      { id: 'arrive', at: T.travelEnd, icon: '✅', title: 'Petugas MCS tiba', body: () => PIC.name + ' sudah sampai dan memeriksa kendaraan.' },
+      { id: 'tow', at: towStart(), icon: '🔧', title: 'Ditangani di lokasi', body: () => mcsInfo().act + '. Perkiraan selesai ' + towEta(towStart()) + ' menit.' },
+      { id: 'dropoff', at: towEnd(), icon: '🚗', title: 'Kendaraan bisa jalan lagi', body: () => 'Penanganan MCS selesai. Hati-hati saat masuk kembali ke lajur.' },
       { id: 'finish', at: finishAt(), icon: '🏁', title: 'Bantuan selesai', body: () => VIEWER ? 'Bantuan untuk Joko sudah tuntas.' : 'Terima kasih sudah menunggu. Yuk, beri penilaian layanan.' }
     ];
   }
@@ -958,7 +1020,7 @@
       callTimer = setInterval(() => { sec++; st.textContent = clock(); }, 1000);
       if (active) {
         const e = elapsed();
-        const eta = stepIndex(e) >= 4 ? (isAmb() ? 'korban sedang dibawa ke ' + DEST.rs.short : 'kendaraan Bapak sedang diderek ke ' + DEST[towKey()].short) : stepIndex(e) >= 3 ? 'petugas sudah di lokasi Bapak' : vw() + ' sedang menuju lokasi Bapak, sekitar ' + etaMin(e) + ' menit lagi';
+        const eta = stepIndex(e) >= 4 ? (isAmb() ? 'korban sedang dibawa ke ' + DEST.rs.short : isMcs() ? 'petugas MCS sedang memperbaiki kendaraan Bapak' : 'kendaraan Bapak sedang diderek ke ' + DEST[towKey()].short) : stepIndex(e) >= 3 ? 'petugas sudah di lokasi Bapak' : vw() + ' sedang menuju lokasi Bapak, sekitar ' + etaMin(e) + ' menit lagi';
         line('<b>Operator melihat tiket ' + state.ticket + ', lokasimu, dan posisi ' + vw() + '.</b>');
         line('<span class="op">Operator:</span> "' + greet() + ', Pak Joko. Laporan Bapak sudah kami terima, ' + eta + '. Bapak tidak perlu mengulang cerita."');
         doneBtn.disabled = false;
@@ -993,7 +1055,7 @@
     setTimeout(() => {
       if ($('#modal-officercall').hidden) return;
       const e = elapsed();
-      st.textContent = stepIndex(e) >= 4 ? '"Kita sedang menuju ' + DEST[towKey()].short + ', Pak. Sekitar ' + towEta(e) + ' menit lagi."' : stepIndex(e) >= 3 ? (isAmb() ? '"Tim medis sudah di lokasi, Pak. Kami tangani sekarang."' : '"Saya sudah di lokasi, Pak. Saya di belakang mobil Bapak."') : isAmb() ? '"Halo Pak Joko, ambulans sekitar ' + etaMin(e) + ' menit lagi. Jangan pindahkan korban kecuali ada bahaya, ya."' : '"Halo Pak Joko, saya sekitar ' + etaMin(e) + ' menit lagi. Tetap di balik pagar pembatas ya."';
+      st.textContent = stepIndex(e) >= 4 ? (isMcs() ? '"Sedang saya kerjakan, Pak. Sekitar ' + towEta(e) + ' menit lagi selesai."' : '"Kita sedang menuju ' + DEST[towKey()].short + ', Pak. Sekitar ' + towEta(e) + ' menit lagi."') : stepIndex(e) >= 3 ? (isAmb() ? '"Tim medis sudah di lokasi, Pak. Kami tangani sekarang."' : '"Saya sudah di lokasi, Pak. Saya di belakang mobil Bapak."') : isAmb() ? '"Halo Pak Joko, ambulans sekitar ' + etaMin(e) + ' menit lagi. Jangan pindahkan korban kecuali ada bahaya, ya."' : '"Halo Pak Joko, saya sekitar ' + etaMin(e) + ' menit lagi. Tetap di balik pagar pembatas ya."';
     }, 1800);
   }
 
@@ -1047,6 +1109,7 @@
     u.searchParams.set('w', String(state.startWall));
     u.searchParams.set('co', String(clockOffset()));
     if (state.dest) u.searchParams.set('d', state.dest);
+    if (isMcs()) { u.searchParams.set('sv', 'mcs'); if (state.issue) u.searchParams.set('i', state.issue); }
     if (isAmb()) { u.searchParams.set('sv', 'ambulans'); if (state.needTow) u.searchParams.set('nt', '1'); }
     if (state.loc) { u.searchParams.set('lat', state.loc.lat.toFixed(5)); u.searchParams.set('lng', state.loc.lng.toFixed(5)); }
     return u.toString();
@@ -1082,27 +1145,27 @@
   }
   function docRows(rows) { return '<table>' + rows.filter(Boolean).map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>').join('') + '</table>'; }
   function docData() {
-    const amb = isAmb(), loc = state.loc || SIM_LOC, rk = ruasKm(loc), labels = amb ? STEPS_AMB : STEPS_DEREK;
+    const amb = isAmb(), mcs = isMcs(), loc = state.loc || SIM_LOC, rk = ruasKm(loc), labels = stepsList();
     const day = simDate(0).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const times = stepAt();
     const e = state.active ? elapsed() : 0;
     const timeline = labels.map((l, k) => [times[k] <= e + 0.5 ? hhmm(simDate(times[k])) : 'belum', l[0] + ' · ' + l[1]]);
-    if (!amb && state.fareAt != null) timeline.splice(4, 0, [hhmm(simDate(state.fareAt)), 'Tarif derek disetujui pelapor di aplikasi']);
+    if (!amb && !mcs && state.fareAt != null) timeline.splice(4, 0, [hhmm(simDate(state.fareAt)), 'Tarif derek disetujui pelapor di aplikasi']);
     const destKey = amb ? 'rs' : (state.dest || 'gerbang');
-    const f = amb ? null : fareInfo(destKey);
-    return { amb, loc, rk, day, timeline, destKey, f, wait: Math.round(T.travelEnd / 60) };
+    const f = amb || mcs ? null : fareInfo(destKey);
+    return { amb, mcs, loc, rk, day, timeline, destKey, f, wait: Math.round(T.travelEnd / 60) };
   }
   function renderLaporan() {
     const box = $('#docPrint');
     if (!state.ticket) { box.innerHTML = '<p>Belum ada tiket bantuan.</p>'; return; }
-    const D = docData(), amb = D.amb;
+    const D = docData(), amb = D.amb, mcs = D.mcs;
     const src = D.loc.source === 'gps' ? 'GPS HP' + (D.loc.acc ? ' (akurasi ±' + D.loc.acc + ' m)' : '') : 'Lokasi simulasi prototype';
     let html = '<div class="doc-wm">SIMULASI</div>' +
       '<div class="doc-sim">Dokumen simulasi, bukan dokumen resmi</div>' +
       '<div class="doc-head"><div><h2>Laporan Kejadian</h2><small>Travoy Help · prototype konsep Kelompok 9</small></div>' +
       '<div class="doc-no">No. tiket<b>' + esc(state.ticket) + '</b>' + esc(D.day) + '</div></div>';
     html += '<h3>Ringkasan</h3>' + docRows([
-      ['Jenis bantuan', amb ? 'Emergency · ambulans' : 'Support · derek'],
+      ['Jenis bantuan', amb ? 'Emergency · ambulans' : mcs ? 'Support · MCS Jasa Marga' : 'Support · derek'],
       ['Jenis kejadian', state.issue || '-'],
       ['Kanal laporan', state.channel === 'call' ? 'Call center' : 'Aplikasi Travoy Help'],
       ['Waktu tunggu petugas', '± ' + D.wait + ' menit sejak laporan dibuat'],
@@ -1128,6 +1191,13 @@
         ['Triase awal dari pelapor', triText()], ['Biaya ambulans', 'Sesuai ketentuan'],
         state.needTow ? ['Kendaraan', 'Diderek ke gerbang tol terdekat, gratis'] : null
       ]);
+    } else if (mcs) {
+      html += '<h3>Penanganan MCS</h3>' + docRows([
+        ['Keluhan', state.issue || '-'], ['Tindakan di lokasi', mcsInfo().act + ' (ilustrasi)'],
+        ['Lama penanganan', '± ' + Math.round(mcsInfo().sec / 60) + ' menit (ilustrasi)'],
+        ['Derek', 'Tidak diperlukan, kendaraan jalan lagi'],
+        ['Biaya', 'Cek ketentuan terbaru Jasa Marga']
+      ]);
     } else {
       const d = DEST[D.destKey];
       html += '<h3>Derek dan biaya</h3>' + docRows([
@@ -1148,11 +1218,12 @@
   function docText() {
     const D = docData();
     const lines = ['LAPORAN KEJADIAN (DOKUMEN SIMULASI, BUKAN DOKUMEN RESMI)', 'Travoy Help · tiket ' + state.ticket + ' · ' + D.day,
-      'Bantuan: ' + (D.amb ? 'Emergency · ambulans' : 'Support · derek') + ' · ' + (state.issue || '-'),
+      'Bantuan: ' + (D.amb ? 'Emergency · ambulans' : D.mcs ? 'Support · MCS Jasa Marga' : 'Support · derek') + ' · ' + (state.issue || '-'),
       'Lokasi: ' + D.rk.ruas + ', ' + D.rk.km + ' · ' + D.loc.lat.toFixed(5) + ', ' + D.loc.lng.toFixed(5),
       'Kendaraan: ' + VEHICLE.name + ' · ' + VEHICLE.plate + ' (rekaan) · ' + VEHICLE.gol,
       'Petugas: ' + PIC.name + ' · ' + PIC.unit, 'Kronologi:'].concat(D.timeline.map(r => '- ' + r[0] + ' ' + r[1]));
     if (D.amb) lines.push('RS tujuan: ' + DEST.rs.label + ' · Triase: ' + triText() + ' · Biaya: sesuai ketentuan');
+    else if (D.mcs) lines.push('Penanganan MCS: ' + mcsInfo().act + ' (ilustrasi) · tanpa derek · Biaya: cek ketentuan terbaru Jasa Marga');
     else lines.push('Derek: ' + DEST[D.destKey].label + ' · ± ' + D.f.km + ' km · ' + D.f.text + (state.fareAt != null ? ' · disetujui ' + hhmm(simDate(state.fareAt)) : ''));
     return lines.join('\n');
   }
@@ -1194,6 +1265,7 @@
       ['Tiket', state.ticket], ['Masalah', state.issue], ['Petugas', PIC.name],
       ...(isAmb()
         ? [['Layanan', 'Emergency · ambulans'], ['Dibawa ke', DEST.rs.label], ['Biaya', 'Sesuai ketentuan']]
+        : isMcs() ? [['Layanan', 'Support · MCS Jasa Marga'], ['Penanganan', mcsInfo().act + ' (ilustrasi)'], ['Biaya', 'Cek ketentuan terbaru Jasa Marga']]
         : [['Tujuan derek', state.dest ? DEST[state.dest].label + ' · ' + fareInfo(state.dest).text : '-']]),
       ['Waktu tunggu', '± ' + Math.round(T.travelEnd / 60) + ' menit'], ['Penilaian', '★'.repeat(state.rating) + '☆'.repeat(5 - state.rating)]
     ];
@@ -1278,7 +1350,7 @@
   function renderFare(si) {
     const card = $('#fareCard'), conf = $('#fareConfirm');
     if (!card) return;
-    if (VIEWER || state.done || state.fareOk || isAmb()) { card.hidden = true; conf.hidden = true; return; }
+    if (VIEWER || state.done || state.fareOk || isAmb() || isMcs()) { card.hidden = true; conf.hidden = true; return; }
     const atSite = si >= 3;
     const choosing = !atSite || fareEdit || !state.dest;
     card.hidden = !choosing;
@@ -1306,7 +1378,7 @@
     if (!state.active) {
       if (state.view === 'home' || state.view === 'choose') { if (state.view === 'home') state.svc = 'derek'; show('report'); return; }
       if (state.view === 'report') {
-        if (!state.issue) state.issue = 'Mogok / mesin mati';
+        if (!state.issue) state.issue = 'Mobil harus diderek';
         if (!pendingLoc) useSim('');
         enterReport(); sendReport(); return;
       }
@@ -1399,6 +1471,7 @@
       state.issue = d.issue;
       $$('[data-issue]').forEach(c => c.classList.toggle('on', c === t));
       $('#crashNote').hidden = isAmb() || d.issue !== 'Kecelakaan';
+      renderUnitHint();
       updateSendBtn(); save(); infoUpdated(); return;
     }
     if (d.lane) { state.lane = d.lane; $$('#laneChips .chip').forEach(c => c.classList.toggle('on', c === t)); save(); infoUpdated(); return; }

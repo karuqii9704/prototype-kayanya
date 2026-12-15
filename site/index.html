@@ -9,7 +9,7 @@
   <meta name="description" content="Prototype konsep Kelompok 9 untuk pelatihan design thinking. Bukan aplikasi resmi." />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b3a78'/%3E%3Cpath d='M32 12l16 6v12c0 11-7 18-16 22-9-4-16-11-16-22V18z' fill='%23f6b40e'/%3E%3Cpath d='M29 22h6v8h8v6h-8v8h-6v-8h-8v-6h8z' fill='%230b3a78'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=15" />
+  <link rel="stylesheet" href="style.css?v=16" />
 </head>
 <body>
 <div class="stage">
@@ -145,7 +145,7 @@
           </button>
           <button type="button" class="svc-btn towing" data-svc="derek">
             <span class="svc-ic">🚚</span>
-            <span class="svc-txt"><b>Support</b><small>Kendaraan mogok, ban bocor, atau kehabisan BBM. Derek dikirim ke lokasimu.</small></span>
+            <span class="svc-txt"><b>Support</b><small>Ban bocor, BBM habis, aki soak, atau mobil harus diderek. MCS Jasa Marga atau derek dikirim sesuai keluhan.</small></span>
           </button>
           <p class="fineprint">Prototype konsep: unit, petugas, dan rumah sakit di sini rekaan.</p>
         </div>
@@ -214,12 +214,15 @@
             <p class="fineprint tight" id="needTowNote">Derek menyusul dan membawa kendaraan ke gerbang tol terdekat, gratis.</p>
           </div>
           <div class="chips" id="issueChips" role="radiogroup" aria-label="Jenis masalah">
-            <button type="button" class="chip" data-issue="Mogok / mesin mati">🔧 Mogok / mesin mati</button>
             <button type="button" class="chip" data-issue="Ban bocor">🛞 Ban bocor</button>
             <button type="button" class="chip" data-issue="Kehabisan BBM">⛽ Kehabisan BBM</button>
+            <button type="button" class="chip" data-issue="Aki soak">🔋 Aki soak</button>
+            <button type="button" class="chip" data-issue="Perbaikan ringan">🔧 Perbaikan ringan</button>
+            <button type="button" class="chip" data-issue="Mobil harus diderek">🚚 Mogok, harus diderek</button>
             <button type="button" class="chip" data-issue="Kecelakaan">💥 Kecelakaan</button>
-            <button type="button" class="chip" data-issue="Lainnya">❔ Lainnya</button>
+            <button type="button" class="chip" data-issue="Tidak tahu / lainnya">❔ Tidak tahu / lainnya</button>
           </div>
+          <p class="unit-hint" id="unitHint" hidden></p>
           <p class="warn" id="crashNote" hidden>Ada yang terluka? <button type="button" class="link-btn" data-svc="ambulans">Pindah ke Emergency</button> supaya ambulans dikirim.</p>
 
           <h3>Posisi kendaraan</h3>
@@ -312,6 +315,14 @@
             <div class="amb-row" id="ambTriRow"><span>Triase</span><b id="ambTri">-</b></div>
             <div class="amb-row"><span>Rumah sakit tujuan</span><b id="ambRs">RS Mitra Sehat (ilustrasi)</b></div>
             <div class="tow2" id="tow2Box" hidden><span class="tow2-ic">🚚</span><div><b>Derek pendamping</b><small id="tow2Status">Menunjuk unit derek...</small></div></div>
+          </div>
+          <div class="amb-card mcs-card" id="mcsCard" hidden>
+            <div class="amb-row"><span>🛠️ Layanan</span><b>Support · MCS Jasa Marga</b></div>
+            <div class="amb-row"><span>Keluhan</span><b id="mcsIssue">-</b></div>
+            <div class="amb-row"><span>Penanganan</span><b id="mcsAct">-</b></div>
+            <div class="amb-row"><span>Perkiraan lama</span><b id="mcsDur">-</b></div>
+            <div class="amb-row"><span>Biaya</span><b>Cek ketentuan terbaru Jasa Marga</b></div>
+            <p class="fineprint tight">Diperbaiki di lokasi, tanpa derek. Kalau ternyata tidak bisa, petugas memanggil derek di tiket yang sama.</p>
           </div>
           <div class="amb-info" id="ambInfoCard" hidden data-reporter-only>
             <div class="amb-info-head"><b>Lengkapi info pendukung</b><span class="opt">opsional</span></div>
@@ -539,6 +550,6 @@
 </div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

@@ -16,7 +16,9 @@ Kumpulan prototype. Yang pertama: **Travoy Help**.
 
 1. **Bantuan Darurat** di beranda membuka **2 tombol besar: Emergency dan Support**.
    - **Emergency (ambulans):** satu tombol merah besar langsung mengirim permintaan dengan lokasi otomatis. Info pendukung (jenis kejadian, triase yang boleh dilewati, foto/video, kendaraan juga butuh derek) diisi setelah terkirim dan langsung masuk ke tiket. Status Diterima, Ambulans berangkat, Dalam perjalanan, Tiba di lokasi, Menuju RS, dengan posisi ambulans live dan ETA. RS tujuan rekaan (ilustrasi), biaya "sesuai ketentuan". Bisa centang **Kendaraan juga butuh derek** supaya derek pendamping ikut dikirim.
-   - **Support (derek):** pilih jenis masalah, posisi kendaraan, dan jumlah orang.
+   - **Support:** pilih keluhan dulu, unit yang dikirim menyesuaikan:
+     - **MCS Jasa Marga** untuk ban bocor, kehabisan BBM, aki soak, perbaikan ringan, dan "tidak tahu / lainnya". Diperbaiki di lokasi tanpa derek, tanpa pilihan tujuan dan tarif derek. Status: Diterima, MCS berangkat, Dalam perjalanan, Tiba di lokasi, Ditangani di lokasi, Selesai. Tindakan dan lama penanganan ilustrasi, biaya "cek ketentuan terbaru Jasa Marga".
+     - **Derek** untuk "mogok, harus diderek" dan kecelakaan tanpa korban, dengan alur tujuan dan tarif derek di bawah.
    Bisa ditambah **foto atau video singkat** kondisi lapangan (maksimal 3, video maksimal 30 detik). File hanya tampil di HP dan tidak diunggah ke mana pun.
 2. **Lokasi otomatis** dari GPS HP. Kalau izin ditolak atau sinyal lemah, prototype memakai lokasi simulasi di Tol Jakarta-Tangerang.
 3. **Satu tiket, satu PIC.** Laporan langsung dapat nomor tiket dan satu petugas penanggung jawab.
