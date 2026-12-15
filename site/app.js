@@ -356,6 +356,135 @@
     return { p: [R[i - 1][0] + (R[i][0] - R[i - 1][0]) * t, R[i - 1][1] + (R[i][1] - R[i - 1][1]) * t], i };
   }
 
+  /* ---------------- Bottom sheet yang bisa ditarik (seperti aplikasi ojol) ---------------- */
+  const sheetEl = document.getElementById('trackSheet');
+  let sheetPos = 'half', sheetY = 0;
+  function sheetGeom() {
+    const H = sheetEl.offsetHeight;
+    const viewH = sheetEl.parentElement.clientHeight;
+    const row = sheetEl.querySelector('.eta-row');
+    const sw = document.getElementById('skipWaitBtn');
+    let peek = row ? row.offsetTop + row.offsetHeight + 18 : 170;
+    if (sw && !sw.hidden) peek = sw.offsetTop + sw.offsetHeight + 16;
+    peek = Math.min(Math.max(peek, 140), H);
+    const half = Math.min(H, Math.max(peek + 90, viewH * 0.56));
+    return { H, viewH, y: { full: 0, half: H - half, peek: H - peek } };
+  }
+  function visibleSheet() { return Math.max(0, sheetEl.offsetHeight - sheetY); }
+  function placeMapControls() {
+    const vis = visibleSheet();
+    const rc = document.querySelector('.recenter');
+    const fb = document.getElementById('familyBanner');
+    if (fb) fb.style.bottom = (vis + 10) + 'px';
+    if (rc) rc.style.bottom = (vis + 10 + (fb && !fb.hidden ? 42 : 0)) + 'px';
+  }
+  function setSheetY(y, animate) {
+    sheetY = y;
+    sheetEl.classList.toggle('dragging', !animate);
+    sheetEl.style.transform = 'translateY(' + Math.round(y) + 'px)';
+    placeMapControls();
+  }
+  function snapSheet(pos, animate = true) {
+    if (!sheetEl.offsetHeight) return;
+    const g = sheetGeom();
+    sheetPos = pos;
+    sheetEl.classList.toggle('full', pos === 'full');
+    if (pos !== 'full') sheetEl.scrollTop = 0;
+    setSheetY(g.y[pos], animate);
+  }
+  function mapPad() { return { paddingTopLeft: [24, 72], paddingBottomRight: [24, visibleSheet() + 24] }; }
+  function fitMap(latlngs, opts) {
+    if (!map) return;
+    const o = Object.assign(mapPad(), opts || {});
+    if (sheetPos === 'full') o.paddingBottomRight = [24, 24];
+    map.fitBounds(L.latLngBounds(latlngs), o);
+  }
+
+  (function initSheetDrag() {
+    let g = null, startY = 0, startSheetY = 0, mode = null, lastY = 0, lastT = 0, vel = 0, moved = false;
+    const interactive = el => el.closest('button, a, input, textarea, select, label');
+    function begin(y, target) {
+      if (!sheetEl.offsetHeight) return false;
+      g = sheetGeom(); startY = lastY = y; startSheetY = sheetY; lastT = performance.now(); vel = 0; mode = null; moved = false;
+      sheetEl._fromGrab = !!target.closest('.grab');
+      return true;
+    }
+    function move(y, ev) {
+      const dy = y - startY;
+      if (mode === null) {
+        if (Math.abs(dy) < 6) return;
+        moved = true;
+        if (sheetPos !== 'full' || sheetEl._fromGrab) mode = 'drag';
+        else if (sheetEl.scrollTop <= 0 && dy > 0) mode = 'drag';
+        else mode = 'scroll';
+        if (mode === 'drag') { sheetEl.classList.remove('full'); sheetEl.classList.add('dragging'); }
+      }
+      if (mode !== 'drag') return;
+      if (ev && ev.cancelable) ev.preventDefault();
+      let ny = startSheetY + dy;
+      if (ny < 0) ny = ny / 3; // sedikit elastis di atas
+      if (ny > g.y.peek) ny = g.y.peek + (ny - g.y.peek) / 3;
+      const now = performance.now();
+      vel = (y - lastY) / Math.max(1, now - lastT); lastY = y; lastT = now;
+      setSheetY(ny, false);
+    }
+    function end() {
+      if (mode === 'drag') {
+        const order = ['full', 'half', 'peek'];
+        let target;
+        if (Math.abs(vel) > 0.45) {
+          const cur = order.reduce((a, b) => Math.abs(g.y[b] - sheetY) < Math.abs(g.y[a] - sheetY) ? b : a);
+          const idx = order.indexOf(cur);
+          const dir = vel > 0 ? 1 : -1;
+          const passed = dir > 0 ? sheetY > g.y[cur] : sheetY < g.y[cur];
+          target = order[Math.min(2, Math.max(0, passed ? idx + dir : idx))];
+        } else {
+          target = order.reduce((a, b) => Math.abs(g.y[b] - sheetY) < Math.abs(g.y[a] - sheetY) ? b : a);
+        }
+        snapSheet(target, true);
+        setTimeout(() => map && map.invalidateSize(), 360);
+      }
+      mode = null; g = null;
+    }
+    // Sentuhan (HP)
+    sheetEl.addEventListener('touchstart', e => { if (e.touches.length === 1) begin(e.touches[0].clientY, e.target); }, { passive: true });
+    sheetEl.addEventListener('touchmove', e => { if (g) move(e.touches[0].clientY, e); }, { passive: false });
+    sheetEl.addEventListener('touchend', () => { if (g) end(); });
+    sheetEl.addEventListener('touchcancel', () => { if (g) end(); });
+    // Mouse (laptop): tarik dari mana saja di sheet kecuali tombol
+    sheetEl.addEventListener('mousedown', e => {
+      if (e.button !== 0 || (interactive(e.target) && !e.target.closest('.grab'))) return;
+      if (!begin(e.clientY, e.target)) return;
+      if (sheetPos !== 'full' || sheetEl._fromGrab) e.preventDefault();
+      const mm = ev => move(ev.clientY, ev);
+      const mu = () => { window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); end(); };
+      window.addEventListener('mousemove', mm);
+      window.addEventListener('mouseup', mu);
+    });
+    // Klik setelah menarik tidak dihitung sebagai ketukan
+    sheetEl.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+    // Roda mouse / trackpad
+    let wheelLock = 0;
+    sheetEl.addEventListener('wheel', e => {
+      const now = Date.now();
+      if (sheetPos !== 'full') {
+        e.preventDefault();
+        if (now < wheelLock || Math.abs(e.deltaY) < 4) return;
+        wheelLock = now + 450;
+        if (e.deltaY > 0) snapSheet(sheetPos === 'peek' ? 'half' : 'full');
+        else if (sheetPos === 'half') snapSheet('peek');
+      } else if (sheetEl.scrollTop <= 0 && e.deltaY < -4) {
+        e.preventDefault();
+        if (now < wheelLock) return;
+        wheelLock = now + 450;
+        snapSheet('half');
+      }
+    }, { passive: false });
+    // Ketuk pegangan: ganti posisi
+    sheetEl.querySelector('.grab').addEventListener('click', () => snapSheet(sheetPos === 'full' ? 'half' : sheetPos === 'half' ? 'full' : 'half'));
+    window.addEventListener('resize', () => { if (!sheetEl.offsetHeight) return; snapSheet(sheetPos, false); });
+  })();
+
   /* ---------------- Track ---------------- */
   function divIcon(cls, html, size) {
     return L.divIcon({ className: '', html: '<div class="' + cls + '">' + (html || '') + '</div>', iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
@@ -376,6 +505,7 @@
     $$('[data-ticket]').forEach(el => { el.textContent = state.ticket; });
     renderAttachRow();
     initMap();
+    requestAnimationFrame(() => snapSheet(sheetPos === 'full' ? 'half' : sheetPos, false));
     setTimeout(() => map && map.invalidateSize(), 60);
     if (!state.route) {
       if (!routePromise) routePromise = buildRoute(state.loc);
@@ -407,7 +537,7 @@
     } else {
       routeLine.setLatLngs(R); postMk.setLatLng(R[0]); userMk.setLatLng(R[R.length - 1]);
     }
-    map.fitBounds(L.latLngBounds(R).pad(0.25));
+    fitMap(R);
   }
 
   function fmtKm(m) { return m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.max(0, Math.round(m / 10) * 10) + ' m'; }
@@ -470,8 +600,8 @@
       towMk.setLatLng(p);
       remainLine.setLatLngs([p].concat(state.route.slice(i)));
       if (follow && si >= 2 && si < 3) {
-        const b = L.latLngBounds([p, state.route[state.route.length - 1]]).pad(0.35);
-        if (!map.getBounds().contains(b)) map.fitBounds(b, { animate: true, maxZoom: 16 });
+        const b = L.latLngBounds([p, state.route[state.route.length - 1]]);
+        if (!map.getBounds().contains(b)) fitMap([p, state.route[state.route.length - 1]], { animate: true, maxZoom: 16 });
       }
     }
   }
@@ -488,7 +618,7 @@
       towRemain = L.polyline(R, { color: '#1f9d55', weight: 6, opacity: .9 }).addTo(map);
       destMk = L.marker(R[R.length - 1], { icon: divIcon('mk-dest', TOW[towKey()].icon, 32), zIndexOffset: 600, title: DEST[towKey()].label }).addTo(map);
       follow = true;
-      map.fitBounds(L.latLngBounds(R).pad(0.25), { animate: true });
+      fitMap(R, { animate: true });
     }
     const { p, i } = towPointAt(towFrac(e));
     towMk.setLatLng(p);
@@ -915,7 +1045,7 @@
       case 'retry-gps': requestLocation(); break;
       case 'use-sim': useSim('Dipilih manual.'); break;
       case 'track-back': show('home'); break;
-      case 'recenter': follow = true; if (map && towPhaseShown && state.towRoute) map.fitBounds(L.latLngBounds(state.towRoute).pad(0.25)); else if (map && state.route) map.fitBounds(L.latLngBounds(state.route).pad(0.25)); break;
+      case 'recenter': follow = true; if (map && towPhaseShown && state.towRoute) fitMap(state.towRoute, { animate: true }); else if (map && state.route) fitMap(state.route, { animate: true }); break;
       case 'share': openModal('share'); break;
       case 'copy': copyLink(); break;
       case 'share-native': nativeShare(); break;
