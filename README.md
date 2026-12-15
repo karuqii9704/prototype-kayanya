@@ -15,13 +15,14 @@ Kumpulan prototype. Yang pertama: **Travoy Help**.
 ### Alur yang bisa dicoba
 
 1. **Bantuan Darurat** di beranda, pilih jenis masalah, posisi kendaraan, dan jumlah orang.
+   Bisa ditambah **foto atau video singkat** kondisi lapangan (maksimal 3, video maksimal 30 detik). File hanya tampil di HP dan tidak diunggah ke mana pun.
 2. **Lokasi otomatis** dari GPS HP. Kalau izin ditolak atau sinyal lemah, prototype memakai lokasi simulasi di Tol Jakarta-Tangerang.
 3. **Satu tiket, satu PIC.** Laporan langsung dapat nomor tiket dan satu petugas penanggung jawab.
 4. **Status bertahap:** Diterima, Petugas berangkat, Dalam perjalanan, Tiba di lokasi, Selesai.
-5. **Posisi derek live** di peta (Leaflet + OpenStreetMap), ETA dan jarak menghitung mundur.
+5. **Posisi derek live** di peta (Leaflet + OpenStreetMap), ETA dan jarak menghitung mundur. Tombol **Lewati, derek sudah tiba** untuk mempercepat demo.
 6. **Notifikasi** muncul sebagai banner di dalam halaman setiap status berubah, plus daftar notifikasi.
 7. **Bagikan ke keluarga** lewat tautan (Web Share API, WhatsApp, atau salin). Tautan membuka mode keluarga yang hanya menampilkan status.
-8. **Terintegrasi dengan call center:** panggilan simulasi, operator sudah melihat tiket dan lokasi.
+8. **Terintegrasi dengan call center:** panggilan simulasi, operator sudah melihat tiket dan lokasi. Ada tombol **Telepon ulang** kalau panggilan tidak masuk dan **Laporan selesai** yang langsung membuka pemantauan bantuan.
 9. **Pesan ke petugas** dengan pesan cepat, dan **panduan aman** saat menunggu.
 10. **Survei kepuasan** setelah bantuan selesai.
 
